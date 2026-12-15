@@ -47,6 +47,7 @@ router = Router()
 
 class VacancyForm(StatesGroup):
     city = State()
+    district = State()
     pvz = State()
     title = State()
     salary_from = State()
@@ -241,11 +242,11 @@ async def menu_create_vacancy(message: Message, state: FSMContext):
     if len(cities) == 1:
         city = cities[0]
         await state.update_data(city=city)
-        await state.set_state(VacancyForm.pvz)
+        await state.set_state(VacancyForm.district)
         await message.answer(
             f"➕ <b>Создание вакансии</b>\n\n"
-            f"📍 <b>{city}</b>\n\nВыберите ПВЗ:",
-            reply_markup=kb.pvz_kb(city, "vpvz", "back:adminmenu", "◀️ Назад"),
+            f"📍 <b>{city}</b>\n\nВыберите район:",
+            reply_markup=kb.districts_kb("vdist", "back:adminmenu", city),
             parse_mode="HTML",
         )
         return
@@ -329,16 +330,43 @@ async def admin_seekers_city(callback: CallbackQuery):
         await callback.answer()
         return
 
-    lines = [f"📍 <b>{city}</b>", f"🏪 Анкет: <b>{len(seekers)}</b>", ""]
-    for i, s in enumerate(seekers[:20], 1):
-        lines.append(texts.seeker_list_item(s, i))
-        lines.append("")
-
     await callback.message.edit_text(
-        "\n".join(lines).strip(),
-        reply_markup=kb.back_kb("back:scities", "◀️ Другой город"),
+        f"📍 <b>{city}</b>\n"
+        f"🏪 Анкет: <b>{len(seekers)}</b>\n\n"
+        f"Выберите район:",
+        reply_markup=kb.districts_kb("sdist", "back:scities", city),
         parse_mode="HTML",
     )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("sdist:"))
+async def admin_seekers_district(callback: CallbackQuery):
+    district = callback.data.split(":", 1)[1]
+    seekers = [s for s in get_pvz_seekers_by_city("Екатеринбург")
+               if s.get("district") == district]
+
+    if not seekers:
+        await callback.message.edit_text(
+            f"🏙 <b>{district}</b>\n\n😔 Анкет в этом районе пока нет.",
+            reply_markup=kb.back_kb("back:scities", "◀️ Назад"),
+            parse_mode="HTML",
+        )
+        await callback.answer()
+        return
+
+    await callback.message.edit_text(
+        f"🏙 <b>{district}</b>\n"
+        f"🏪 Анкет: <b>{len(seekers)}</b>",
+        reply_markup=kb.back_kb("back:scities", "◀️ Назад"),
+        parse_mode="HTML",
+    )
+    for i, s in enumerate(seekers[:20], 1):
+        await callback.message.answer(
+            texts.pvz_seeker_card(s),
+            reply_markup=kb.seeker_status_kb(s["id"]),
+            parse_mode="HTML",
+        )
     await callback.answer()
 
 
@@ -546,10 +574,49 @@ async def cb_noop(callback: CallbackQuery):
 async def vac_city(callback: CallbackQuery, state: FSMContext):
     city = callback.data.split(":", 1)[1]
     await state.update_data(city=city)
-    await state.set_state(VacancyForm.pvz)
+    await state.set_state(VacancyForm.district)
     await callback.message.edit_text(
-        f"📍 <b>{city}</b>\n\nВыберите ПВЗ:",
-        reply_markup=kb.pvz_kb(city, "vpvz", "back:vcities"),
+        f"📍 <b>{city}</b>\n\nВыберите район:",
+        reply_markup=kb.districts_kb("vdist", "back:vcities", city),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(VacancyForm.district, F.data.startswith("vdist:"))
+async def vac_district(callback: CallbackQuery, state: FSMContext):
+    district = callback.data.split(":", 1)[1]
+    data = await state.get_data()
+    city = data.get("city") or (get_cities()[0] if get_cities() else "Екатеринбург")
+    await state.update_data(district=district, city=city)
+    await state.set_state(VacancyForm.pvz)
+
+    pvz_list = get_pvz_by_district(city, district)
+    if not pvz_list:
+        await callback.message.edit_text(
+            f"🏙 <b>{district}</b>\n\n😔 В этом районе пока нет ПВЗ в базе.",
+            reply_markup=kb.back_kb("back:vdistricts", "◀️ Назад"),
+            parse_mode="HTML",
+        )
+        await callback.answer()
+        return
+
+    await callback.message.edit_text(
+        f"🏙 <b>{district}</b>\n\nВыберите ПВЗ:",
+        reply_markup=kb.district_pvz_kb(city, district, "vpvz", "back:vdistricts"),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(VacancyForm.pvz, F.data == "back:vdistricts")
+async def vac_back_districts(callback: CallbackQuery, state: FSMContext):
+    data = await state.get_data()
+    city = data.get("city") or (get_cities()[0] if get_cities() else "Екатеринбург")
+    await state.set_state(VacancyForm.district)
+    await callback.message.edit_text(
+        f"📍 <b>{city}</b>\n\nВыберите район:",
+        reply_markup=kb.districts_kb("vdist", "back:vcities", city),
         parse_mode="HTML",
     )
     await callback.answer()
@@ -760,12 +827,12 @@ async def job_city(callback: CallbackQuery):
         await callback.answer()
         return
 
-    # Заголовок
+    # Заголовок + выбор района
     await callback.message.edit_text(
         f"📍 <b>{city}</b>\n"
         f"💼 Активных вакансий: <b>{len(vacancies)}</b>\n\n"
-        f"Нажмите на вакансию, чтобы открыть её.",
-        reply_markup=kb.back_kb("back:jcities", "◀️ Назад"),
+        f"Выберите район:",
+        reply_markup=kb.districts_kb("jdist", "back:jcities", city),
         parse_mode="HTML",
     )
 
@@ -777,6 +844,36 @@ async def job_city(callback: CallbackQuery):
             parse_mode="HTML",
         )
 
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("jdist:"))
+async def job_district(callback: CallbackQuery):
+    district = callback.data.split(":", 1)[1]
+    vacancies = get_vacancies_by_district("Екатеринбург", district)
+
+    if not vacancies:
+        await callback.message.edit_text(
+            f"🏙 <b>{district}</b>\n\n"
+            f"😔 В этом районе активных вакансий пока нет.",
+            reply_markup=kb.back_kb("back:jcities", "◀️ Назад"),
+            parse_mode="HTML",
+        )
+        await callback.answer()
+        return
+
+    await callback.message.edit_text(
+        f"🏙 <b>{district}</b>\n"
+        f"💼 Активных вакансий: <b>{len(vacancies)}</b>",
+        reply_markup=kb.back_kb("back:jcities", "◀️ Назад"),
+        parse_mode="HTML",
+    )
+    for i, v in enumerate(vacancies[:20], 1):
+        await callback.message.answer(
+            texts.vacancy_list_item(v, i),
+            reply_markup=kb.vacancy_open_kb(v["id"]),
+            parse_mode="HTML",
+        )
     await callback.answer()
 
 
