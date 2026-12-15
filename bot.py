@@ -20,11 +20,14 @@ from database import (
     count_applications,
     create_job_seeker, get_job_seekers, get_user_job_seekers,
     count_job_seekers, update_seeker_status,
+    create_pvz_seeker, get_pvz_seekers, get_user_pvz_seekers,
+    count_pvz_seekers, update_pvz_seeker_status,
 )
 from keyboards import (
     main_menu, role_kb, cities_kb, pvz_kb, vacancies_kb, vacancy_card_kb,
     admin_vacancy_kb, app_status_kb, schedule_kb, skip_kb,
     official_kb, term_kb, seeker_status_kb,
+    experience_kb, citizenship_kb, shifts_kb, pvz_seeker_status_kb,
 )
 
 logging.basicConfig(
@@ -55,6 +58,20 @@ class Seeker(StatesGroup):
     official = State()
     term = State()
     city = State()
+    comment = State()
+
+
+class PvzSeeker(StatesGroup):
+    name = State()
+    phone = State()
+    birth_date = State()
+    city = State()
+    experience = State()
+    citizenship = State()
+    shifts = State()
+    salary = State()
+    official = State()
+    term = State()
     comment = State()
 
 
@@ -485,7 +502,8 @@ async def btn_stats(message: Message, state: FSMContext):
         f"📍 ПВЗ в базе: {count_pvz()}\n"
         f"💼 Активных вакансий: {count_active_vacancies()}\n"
         f"📄 Всего откликов: {count_applications()}\n"
-        f"📝 Анкет соискателей: {count_job_seekers()}",
+        f"📝 Анкет соискателей: {count_job_seekers()}\n"
+        f"🏪 Анкет «Ищу работу в ПВЗ»: {count_pvz_seekers()}",
         parse_mode="HTML"
     )
 
@@ -924,6 +942,299 @@ async def cb_seeker_status(callback: CallbackQuery):
     update_seeker_status(sid, status)
     labels = {'accepted': '✅ Принята', 'rejected': '❌ Отклонена', 'reviewed': '👁 Рассмотрена'}
     await callback.message.edit_text(f"Анкета: {labels.get(status, status)}")
+    await callback.answer("Готово")
+
+
+
+# ==================== СОИСКАТЕЛЬ: АНКЕТА «ИЩУ РАБОТУ В ПВЗ» ====================
+
+@router.message(F.text == "🏪 Ищу работу в ПВЗ")
+async def btn_pvz_seeker(message: Message, state: FSMContext):
+    await state.clear()
+    await state.set_state(PvzSeeker.name)
+    await message.answer(
+        "🏪 <b>Анкета: ищу работу в ПВЗ</b>\n\n"
+        "Шаг 1 из 10. Введите ваше имя:",
+        parse_mode="HTML"
+    )
+
+
+@router.message(PvzSeeker.name)
+async def pvzsk_name(message: Message, state: FSMContext):
+    name = (message.text or "").strip()
+    if len(name) < 2 or len(name) > 60:
+        await message.answer("❌ Имя от 2 до 60 символов. Попробуйте ещё:")
+        return
+    await state.update_data(name=name)
+    await state.set_state(PvzSeeker.phone)
+    await message.answer("Шаг 2 из 10. 📱 Введите номер телефона:")
+
+
+@router.message(PvzSeeker.phone)
+async def pvzsk_phone(message: Message, state: FSMContext):
+    phone = (message.text or "").strip()
+    digits = "".join(ch for ch in phone if ch.isdigit())
+    if len(digits) < 10:
+        await message.answer("❌ Номер слишком короткий. Введите телефон ещё раз:")
+        return
+    await state.update_data(phone=phone)
+    await state.set_state(PvzSeeker.birth_date)
+    await message.answer("Шаг 3 из 10. 🎂 Дата рождения (например: 15.03.1995):")
+
+
+@router.message(PvzSeeker.birth_date)
+async def pvzsk_birth(message: Message, state: FSMContext):
+    txt = (message.text or "").strip()
+    if len(txt) < 6:
+        await message.answer("❌ Введите дату, например 15.03.1995:")
+        return
+    await state.update_data(birth_date=txt)
+    await state.set_state(PvzSeeker.city)
+    await message.answer("Шаг 4 из 10. 🏙 В каком городе ищете работу в ПВЗ?")
+
+
+@router.message(PvzSeeker.city)
+async def pvzsk_city(message: Message, state: FSMContext):
+    city = (message.text or "").strip()
+    if len(city) < 2:
+        await message.answer("❌ Введите город:")
+        return
+    await state.update_data(city=city)
+    await state.set_state(PvzSeeker.experience)
+    await message.answer(
+        "Шаг 5 из 10. 💼 Есть опыт работы в ПВЗ / на складе / в торговле?",
+        reply_markup=experience_kb()
+    )
+
+
+@router.callback_query(PvzSeeker.experience, F.data.startswith("exp_"))
+async def pvzsk_experience(callback: CallbackQuery, state: FSMContext):
+    await state.update_data(experience=callback.data[len("exp_"):])
+    await state.set_state(PvzSeeker.citizenship)
+    await callback.message.edit_text(
+        "Шаг 6 из 10. 🪪 Гражданство РФ?",
+        reply_markup=citizenship_kb()
+    )
+    await callback.answer()
+
+
+@router.callback_query(PvzSeeker.citizenship, F.data.startswith("cit_"))
+async def pvzsk_citizenship(callback: CallbackQuery, state: FSMContext):
+    await state.update_data(citizenship=callback.data[len("cit_"):])
+    await state.set_state(PvzSeeker.shifts)
+    await callback.message.edit_text(
+        "Шаг 7 из 10. 🕐 Какие смены готовы работать?",
+        reply_markup=shifts_kb()
+    )
+    await callback.answer()
+
+
+@router.callback_query(PvzSeeker.shifts, F.data.startswith("sh_"))
+async def pvzsk_shifts(callback: CallbackQuery, state: FSMContext):
+    await state.update_data(shifts=callback.data[len("sh_"):])
+    await state.set_state(PvzSeeker.salary)
+    await callback.message.edit_text(
+        "Шаг 8 из 10. 💰 Желаемая зарплата в месяц (₽). Или «Пропустить»:",
+        reply_markup=skip_kb()
+    )
+    await callback.answer()
+
+
+@router.callback_query(PvzSeeker.salary, F.data == "skip")
+async def pvzsk_salary_skip(callback: CallbackQuery, state: FSMContext):
+    await state.update_data(salary_want=None)
+    await state.set_state(PvzSeeker.official)
+    await callback.message.edit_text(
+        "Шаг 9 из 10. 💼 Нужно официальное трудоустройство?",
+        reply_markup=official_kb()
+    )
+    await callback.answer()
+
+
+@router.message(PvzSeeker.salary)
+async def pvzsk_salary(message: Message, state: FSMContext):
+    txt = (message.text or "").replace(" ", "").replace("₽", "")
+    if not txt.isdigit():
+        await message.answer("❌ Введите число или нажмите «Пропустить».")
+        return
+    await state.update_data(salary_want=int(txt))
+    await state.set_state(PvzSeeker.official)
+    await message.answer(
+        "Шаг 9 из 10. 💼 Нужно официальное трудоустройство?",
+        reply_markup=official_kb()
+    )
+
+
+@router.callback_query(PvzSeeker.official, F.data.startswith("off_"))
+async def pvzsk_official(callback: CallbackQuery, state: FSMContext):
+    await state.update_data(official=callback.data[len("off_"):])
+    await state.set_state(PvzSeeker.term)
+    await callback.message.edit_text(
+        "Шаг 10 из 10. 📅 На какой срок ищете работу?",
+        reply_markup=term_kb()
+    )
+    await callback.answer()
+
+
+@router.callback_query(PvzSeeker.term, F.data.startswith("term_"))
+async def pvzsk_term(callback: CallbackQuery, state: FSMContext):
+    await state.update_data(term=callback.data[len("term_"):])
+    await state.set_state(PvzSeeker.comment)
+    await callback.message.edit_text(
+        "💬 Добавьте комментарий (о себе, пожелания) или нажмите «Пропустить»:",
+        reply_markup=skip_kb()
+    )
+    await callback.answer()
+
+
+@router.callback_query(PvzSeeker.comment, F.data == "skip")
+async def pvzsk_comment_skip(callback: CallbackQuery, state: FSMContext):
+    await finish_pvz_seeker(callback.message, state, callback.from_user, None)
+    await callback.answer()
+
+
+@router.message(PvzSeeker.comment)
+async def pvzsk_comment(message: Message, state: FSMContext):
+    await finish_pvz_seeker(message, state, message.from_user, message.text)
+
+
+async def finish_pvz_seeker(message: Message, state: FSMContext, user, comment):
+    data = await state.get_data()
+    await state.clear()
+
+    try:
+        sid = create_pvz_seeker(
+            user_id=user.id,
+            name=data['name'],
+            phone=data['phone'],
+            birth_date=data.get('birth_date'),
+            city=data.get('city'),
+            experience=data.get('experience'),
+            citizenship=data.get('citizenship'),
+            shifts=data.get('shifts'),
+            salary_want=data.get('salary_want'),
+            official=data.get('official'),
+            term=data.get('term'),
+            comment=comment,
+        )
+    except Exception as e:
+        logger.exception("Ошибка сохранения анкеты ПВЗ")
+        await message.answer(
+            f"❌ Не удалось сохранить анкету.\n\n"
+            f"Причина: <code>{type(e).__name__}: {e}</code>",
+            parse_mode="HTML"
+        )
+        return
+
+    exp = {"yes": "✅ Есть", "no": "❌ Нет"}.get(data.get('experience'), "—")
+    cit = {"rf": "🇷🇺 РФ", "other": "🌍 Другое"}.get(data.get('citizenship'), "—")
+    sh = {"day": "☀️ Дневные", "night": "🌙 Ночные", "any": "🔄 Любые"}.get(data.get('shifts'), "—")
+    off = {"yes": "✅ Да", "no": "❌ Нет", "any": "🤷 Не важно"}.get(data.get('official'), "—")
+    term = {"day": "1 день", "two": "2 дня", "long": "Постоянно"}.get(data.get('term'), "—")
+    sal = f"{data['salary_want']} ₽" if data.get('salary_want') else "—"
+
+    card = (
+        f"👤 {data['name']}\n"
+        f"📱 {data['phone']}\n"
+        f"🎂 {data.get('birth_date') or '—'}\n"
+        f"🏙 {data.get('city') or '—'}\n"
+        f"💼 Опыт: {exp}\n"
+        f"🪪 Гражданство: {cit}\n"
+        f"🕐 Смены: {sh}\n"
+        f"💰 Зарплата: {sal}\n"
+        f"📋 Официально: {off}\n"
+        f"📅 Срок: {term}\n"
+        f"💬 {comment or '—'}"
+    )
+
+    await message.answer(
+        f"✅ <b>Анкета «Ищу работу в ПВЗ» отправлена!</b>\n\n{card}\n\n"
+        f"Номер анкеты: {sid}",
+        reply_markup=main_menu(role_of(user.id)),
+        parse_mode="HTML"
+    )
+
+    if GROUP_CHAT_ID:
+        try:
+            await message.bot.send_message(
+                GROUP_CHAT_ID,
+                f"🏪 <b>Новая анкета: ищу работу в ПВЗ</b>\n\n{card}\n"
+                f"🆔 @{user.username or '—'}",
+                parse_mode="HTML"
+            )
+        except Exception as e:
+            logger.warning(f"Группа (анкета ПВЗ): {e}")
+
+
+@router.message(F.text == "📋 Мои анкеты ПВЗ")
+async def btn_my_pvz_forms(message: Message, state: FSMContext):
+    await state.clear()
+    items = get_user_pvz_seekers(message.from_user.id)
+    if not items:
+        await message.answer("📋 У вас пока нет анкет ПВЗ. Нажмите «🏪 Ищу работу в ПВЗ».")
+        return
+
+    st = {'new': '🆕 Новая', 'reviewed': '👁 Рассмотрена',
+          'accepted': '✅ Принята', 'rejected': '❌ Отклонена'}
+    text = "📋 <b>Ваши анкеты ПВЗ:</b>\n\n"
+    for s in items[:10]:
+        text += (
+            f"{st.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
+            f"   📱 {s['phone']} · 🏙 {s['city'] or '—'}\n"
+            f"   📅 {s['created_at'][:16]}\n\n"
+        )
+    await message.answer(text, parse_mode="HTML")
+
+
+
+# ==================== АДМИН: АНКЕТЫ ПВЗ ====================
+
+@router.message(F.text == "🏪 Анкеты ПВЗ")
+async def btn_admin_pvz_seekers(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await message.answer("⛔ Только для работодателей.")
+        return
+    await state.clear()
+    items = get_pvz_seekers(30)
+    if not items:
+        await message.answer("🏪 Анкет ПВЗ пока нет.")
+        return
+
+    exp_map = {"yes": "✅ Есть", "no": "❌ Нет"}
+    cit_map = {"rf": "🇷🇺 РФ", "other": "🌍 Другое"}
+    sh_map = {"day": "☀️ Дневные", "night": "🌙 Ночные", "any": "🔄 Любые"}
+    off_map = {"yes": "✅ Да", "no": "❌ Нет", "any": "🤷 Не важно"}
+    term_map = {"day": "1 день", "two": "2 дня", "long": "Постоянно"}
+    st = {'new': '🆕', 'reviewed': '👁', 'accepted': '✅', 'rejected': '❌'}
+
+    await message.answer(f"🏪 <b>Анкеты «Ищу работу в ПВЗ» ({len(items)}):</b>", parse_mode="HTML")
+    for s in items[:20]:
+        sal = f"{s['salary_want']} ₽" if s['salary_want'] else "—"
+        await message.answer(
+            f"{st.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
+            f"📱 {s['phone']}\n"
+            f"🎂 {s['birth_date'] or '—'}\n"
+            f"🏙 {s['city'] or '—'}\n"
+            f"💼 Опыт: {exp_map.get(s['experience'], '—')}\n"
+            f"🪪 {cit_map.get(s['citizenship'], '—')}\n"
+            f"🕐 {sh_map.get(s['shifts'], '—')}\n"
+            f"💰 {sal}\n"
+            f"📋 Официально: {off_map.get(s['official'], '—')}\n"
+            f"📅 {term_map.get(s['term'], '—')}\n"
+            f"💬 {s['comment'] or '—'}\n"
+            f"🕐 {s['created_at'][:16]}",
+            reply_markup=pvz_seeker_status_kb(s['id']),
+            parse_mode="HTML"
+        )
+
+
+@router.callback_query(F.data.startswith("psk_"))
+async def cb_pvz_seeker_status(callback: CallbackQuery):
+    parts = callback.data.split("_", 2)
+    status, sid = parts[1], int(parts[2])
+    update_pvz_seeker_status(sid, status)
+    labels = {'accepted': '✅ Принята', 'rejected': '❌ Отклонена', 'reviewed': '👁 Рассмотрена'}
+    await callback.message.edit_text(f"Анкета ПВЗ: {labels.get(status, status)}")
     await callback.answer("Готово")
 
 
