@@ -189,8 +189,8 @@ async def menu_create_vacancy(message: Message, state: FSMContext):
     await state.set_state(VacancyForm.microdistrict)
     await message.answer(
         f"➕ <b>Создание вакансии</b>\n\n"
-        f"📍 <b>{city}</b>\n\nВыберите микрорайон:",
-        reply_markup=kb.microdistricts_kb("vmd", "back:adminmenu", "◀️ Назад"),
+        f"📍 <b>{city}</b>\n\nВыберите район:",
+        reply_markup=kb.districts_kb("vmd", "back:adminmenu", "◀️ Назад"),
         parse_mode="HTML",
     )
 
@@ -496,8 +496,8 @@ async def vac_city(callback: CallbackQuery, state: FSMContext):
     await state.update_data(city=city)
     await state.set_state(VacancyForm.microdistrict)
     await callback.message.edit_text(
-        f"📍 <b>{city}</b>\n\nВыберите микрорайон:",
-        reply_markup=kb.microdistricts_kb("vmd", "back:vcities"),
+        f"📍 <b>{city}</b>\n\nВыберите район:",
+        reply_markup=kb.districts_kb("vmd", "back:vcities"),
         parse_mode="HTML",
     )
     await callback.answer()
@@ -507,6 +507,31 @@ async def vac_city(callback: CallbackQuery, state: FSMContext):
 async def vac_md_back_cities(callback: CallbackQuery, state: FSMContext):
     await state.set_state(VacancyForm.city)
     await callback.message.edit_text("📍 Выберите город:", reply_markup=kb.cities_kb("vcity"))
+    await callback.answer()
+
+
+@router.callback_query(VacancyForm.microdistrict, F.data.startswith("vmdd:"))
+async def vac_district(callback: CallbackQuery, state: FSMContext):
+    district = callback.data.split(":", 1)[1]
+    data = await state.get_data()
+    city = data.get("city") or "Екатеринбург"
+    await callback.message.edit_text(
+        f"📍 <b>{city}</b> → <b>{district}</b>\n\nВыберите микрорайон:",
+        reply_markup=kb.microdistricts_kb("vmd", "back:adminmenu", "◀️ Назад", district=district),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(VacancyForm.microdistrict, F.data == "vmdback")
+async def vac_district_back(callback: CallbackQuery, state: FSMContext):
+    data = await state.get_data()
+    city = data.get("city") or "Екатеринбург"
+    await callback.message.edit_text(
+        f"📍 <b>{city}</b>\n\nВыберите район:",
+        reply_markup=kb.districts_kb("vmd", "back:adminmenu", "◀️ Назад"),
+        parse_mode="HTML",
+    )
     await callback.answer()
 
 
