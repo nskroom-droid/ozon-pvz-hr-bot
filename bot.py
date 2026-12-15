@@ -98,6 +98,55 @@ def valid_phone(text: str) -> bool:
     return len("".join(ch for ch in text if ch.isdigit())) >= 10
 
 
+def normalize_phone(text: str):
+    """Приводит номер к виду +7XXXXXXXXXX. Возвращает None, если номер неверный."""
+    digits = "".join(ch for ch in text if ch.isdigit())
+    if not digits:
+        return None
+
+    # 8XXXXXXXXXX → 7XXXXXXXXXX
+    if len(digits) == 11 and digits[0] in ("7", "8"):
+        digits = "7" + digits[1:]
+    # 10 цифр без кода страны → 7XXXXXXXXXX
+    elif len(digits) == 10:
+        digits = "7" + digits
+    else:
+        return None
+
+    return f"+{digits}"
+
+
+def parse_birth_date(text: str):
+    """Проверяет дату рождения. Возвращает (дата, ошибка)."""
+    import re
+    from datetime import date
+
+    value = text.strip().replace("/", ".").replace("-", ".").replace(",", ".")
+    if not re.fullmatch(r"\d{1,2}\.\d{1,2}\.\d{4}", value):
+        return None, (
+            "Дата должна быть в формате ДД.ММ.ГГГГ, только цифры и точки.\n"
+            "Например: 15.03.1995"
+        )
+
+    day, month, year = (int(p) for p in value.split("."))
+    try:
+        born = date(year, month, day)
+    except ValueError:
+        return None, "Такой даты не существует. Проверьте день и месяц."
+
+    today = date.today()
+    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
+    if born > today:
+        return None, "Дата рождения не может быть в будущем."
+    if age < 14:
+        return None, "Возраст должен быть не меньше 14 лет."
+    if age > 80:
+        return None, "Проверьте год рождения — возраст больше 80 лет."
+
+    return born.strftime("%d.%m.%Y"), None
+
+
 async def notify_group(bot: Bot, text: str):
     if not GROUP_CHAT_ID:
         return
@@ -903,23 +952,47 @@ async def seeker_name(message: Message, state: FSMContext):
 
 @router.message(SeekerForm.phone)
 async def seeker_phone(message: Message, state: FSMContext):
-    phone = (message.text or "").strip()
-    if not valid_phone(phone):
-        await message.answer("❌ Номер слишком короткий. Введите телефон ещё раз:")
+    raw = (message.text or "").strip()
+    phone = normalize_phone(raw)
+    if not phone:
+        await message.answer(
+            "❌ Не похоже на номер.\n\n"
+            "Введите 10 цифр без восьмёрки, например: <i>9991112233</i>",
+            parse_mode="HTML",
+        )
         return
     await state.update_data(phone=phone)
     await state.set_state(SeekerForm.birth_date)
-    await message.answer("Шаг 3 из 10. 🎂 Дата рождения (например: 15.03.1995):")
+    await message.answer(
+        f"✅ Номер: <b>{phone}</b>\n\n"
+        f"Шаг 3 из 10. 🎂 Дата рождения (например: 15.03.1995):",
+        parse_mode="HTML",
+    )
 
 
 @router.message(SeekerForm.birth_date)
 async def seeker_birth_date(message: Message, state: FSMContext):
     value = (message.text or "").strip()
-    if len(value) < 6:
-        await message.answer("❌ Введите дату, например 15.03.1995:")
+    parsed, error = parse_birth_date(value)
+    if error:
+        await message.answer(f"❌ {error}")
         return
-    await state.update_data(birth_date=value)
+    await state.update_data(birth_date=parsed)
     await state.set_state(SeekerForm.city)
+
+    # Город один — подставляем автоматически
+    cities = get_cities()
+    if len(cities) == 1:
+        await state.update_data(city=cities[0])
+        await state.set_state(SeekerForm.experience)
+        await message.answer(
+            f"🏙 Город: <b>{cities[0]}</b>\n\n"
+            f"Шаг 5 из 10. 💼 Есть опыт работы в ПВЗ / на складе / в торговле?",
+            reply_markup=kb.experience_kb(),
+            parse_mode="HTML",
+        )
+        return
+
     await message.answer("Шаг 4 из 10. 🏙 В каком городе ищете работу в ПВЗ?")
 
 
