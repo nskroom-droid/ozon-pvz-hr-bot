@@ -253,16 +253,39 @@ def seeker_status_kb(sid: int) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="👁 Рассмотрена", callback_data=f"sk:reviewed:{sid}")],
     ])
 
-def microdistricts_kb(prefix: str, back: str,
-                      back_text: str = "◀️ Назад") -> InlineKeyboardMarkup:
-    """Микрорайоны Екатеринбурга — по кнопке на каждый."""
+def _load_districts():
     import json, os
     path = os.path.join(os.path.dirname(__file__), "data", "microdistricts.json")
     with open(path, encoding="utf-8") as f:
-        items = json.load(f)["microdistricts"]
+        return json.load(f)["districts"]
+
+
+def districts_kb(prefix: str, back: str,
+                 back_text: str = "◀️ Назад") -> InlineKeyboardMarkup:
+    """8 блоков районов Екатеринбурга — по кнопке на блок."""
+    rows = [
+        [InlineKeyboardButton(text=f"📍 {d['name']}", callback_data=f"{prefix}d:{d['name']}")]
+        for d in _load_districts()
+    ]
+    rows.append([InlineKeyboardButton(text=back_text, callback_data=back)])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def microdistricts_kb(prefix: str, back: str,
+                      back_text: str = "◀️ Назад",
+                      district: str | None = None) -> InlineKeyboardMarkup:
+    """Микрорайоны внутри блока. Без district — список блоков."""
+    if not district:
+        return districts_kb(prefix, back, back_text)
+    items = []
+    for d in _load_districts():
+        if d["name"] == district:
+            items = d["microdistricts"]
+            break
     rows = [
         [InlineKeyboardButton(text=f"🏘 {m}", callback_data=f"{prefix}:{m}")]
         for m in items
     ]
+    rows.append([InlineKeyboardButton(text="◀️ К районам", callback_data=f"{prefix}back")])
     rows.append([InlineKeyboardButton(text=back_text, callback_data=back)])
     return InlineKeyboardMarkup(inline_keyboard=rows)
