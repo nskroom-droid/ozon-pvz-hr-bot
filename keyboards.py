@@ -117,6 +117,28 @@ def confirm_delete_kb(sid: int) -> InlineKeyboardMarkup:
     ])
 
 
+def districts_kb(prefix: str, back: str, city: str = None,
+                 back_text: str = "◀️ Назад") -> InlineKeyboardMarkup:
+    """Список районов города — по кнопке на район."""
+    rows = [
+        [InlineKeyboardButton(text=f"🏙 {d}", callback_data=f"{prefix}:{d}")]
+        for d in get_districts(city)
+    ]
+    rows.append([InlineKeyboardButton(text=back_text, callback_data=back)])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def district_pvz_kb(city: str, district: str, prefix: str,
+                    back: str) -> InlineKeyboardMarkup:
+    """ПВЗ внутри выбранного района."""
+    rows = [
+        [InlineKeyboardButton(text=f"📍 {p['address']}", callback_data=f"{prefix}:{p['id']}")]
+        for p in get_pvz_by_district(city, district)
+    ]
+    rows.append([InlineKeyboardButton(text="◀️ Назад", callback_data=back)])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
 def pvz_kb(city: str, prefix: str, back: str,
            back_text: str = "◀️ Сменить город") -> InlineKeyboardMarkup:
     rows = [
