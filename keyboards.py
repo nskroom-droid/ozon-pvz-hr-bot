@@ -1,6 +1,6 @@
 """Все клавиатуры приложения."""
 from aiogram.types import (
-    InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup,
+    InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup,
 )
 
 from database import get_cities, get_pvz_by_city, get_vacancies_by_pvz
