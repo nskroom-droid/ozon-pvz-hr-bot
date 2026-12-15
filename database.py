@@ -12,9 +12,8 @@ def db():
     folder = os.path.dirname(DATABASE_PATH)
     if folder:
         os.makedirs(folder, exist_ok=True)
-    conn = sqlite3.connect(DATABASE_PATH)
+    conn = sqlite3.connect(DATABASE_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     try:
         yield conn
@@ -23,16 +22,25 @@ def db():
         conn.rollback()
         raise
     finally:
-        conn.close()
+        try:
+            conn.close()
+        except Exception:
+            pass
 
 
 def _rows(cur):
-    return [dict(r) for r in cur.fetchall()]
+    try:
+        return [dict(r) for r in cur.fetchall()]
+    finally:
+        cur.close()
 
 
 def _row(cur):
-    r = cur.fetchone()
-    return dict(r) if r else None
+    try:
+        r = cur.fetchone()
+        return dict(r) if r else None
+    finally:
+        cur.close()
 
 
 # ==================== СХЕМА ====================
@@ -59,7 +67,7 @@ CREATE TABLE IF NOT EXISTS pvz_points (
 
 CREATE TABLE IF NOT EXISTS vacancies (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    pvz_id        INTEGER NOT NULL REFERENCES pvz_points(id),
+    pvz_id        INTEGER REFERENCES pvz_points(id),
     title         TEXT NOT NULL,
     salary_from   INTEGER,
     salary_to     INTEGER,
@@ -112,6 +120,7 @@ MIGRATIONS = {
         "contact_name": "TEXT",
         "contact_phone": "TEXT",
         "owner_id": "INTEGER",
+        "microdistrict": "TEXT",
     },
 }
 
@@ -119,12 +128,46 @@ MIGRATIONS = {
 def init_db():
     """Создаёт схему и догоняет старые базы миграциями."""
     with db() as conn:
+        conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(SCHEMA)
         for table, columns in MIGRATIONS.items():
             existing = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
             for name, sql_type in columns.items():
                 if name not in existing:
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}")
+        _relax_pvz_not_null(conn)
+
+
+def _relax_pvz_not_null(conn):
+    """Старая схема требовала pvz_id NOT NULL — пересоздаём таблицу без этого."""
+    info = list(conn.execute("PRAGMA table_info(vacancies)"))
+    pvz_col = next((r for r in info if r[1] == "pvz_id"), None)
+    if not pvz_col or pvz_col[3] == 0:  # уже nullable
+        return
+    cols = [r[1] for r in info]
+    col_list = ", ".join(cols)
+    conn.execute("PRAGMA foreign_keys = OFF")
+    conn.execute("""
+        CREATE TABLE vacancies_new (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            pvz_id        INTEGER REFERENCES pvz_points(id),
+            title         TEXT NOT NULL,
+            salary_from   INTEGER,
+            salary_to     INTEGER,
+            schedule      TEXT,
+            description   TEXT,
+            contact_name  TEXT,
+            contact_phone TEXT,
+            is_active     INTEGER DEFAULT 1,
+            owner_id      INTEGER,
+            created_at    TEXT DEFAULT (datetime('now')),
+            microdistrict TEXT
+        )
+    """)
+    conn.execute(f"INSERT INTO vacancies_new ({col_list}) SELECT {col_list} FROM vacancies")
+    conn.execute("DROP TABLE vacancies")
+    conn.execute("ALTER TABLE vacancies_new RENAME TO vacancies")
+    conn.execute("PRAGMA foreign_keys = ON")
 
 
 # ==================== ПОЛЬЗОВАТЕЛИ ====================
@@ -186,16 +229,16 @@ def count_pvz() -> int:
 
 # ==================== ВАКАНСИИ ====================
 
-def create_vacancy(pvz_id: int, title: str, salary_from=None, salary_to=None,
+def create_vacancy(pvz_id, title: str, salary_from=None, salary_to=None,
                    schedule=None, description=None, contact_name=None,
-                   contact_phone=None, owner_id=None) -> int:
+                   contact_phone=None, owner_id=None, microdistrict=None) -> int:
     with db() as conn:
         cur = conn.execute(
             "INSERT INTO vacancies (pvz_id, title, salary_from, salary_to, schedule, "
-            "description, contact_name, contact_phone, owner_id) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "description, contact_name, contact_phone, owner_id, microdistrict) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (pvz_id, title, salary_from, salary_to, schedule, description,
-             contact_name, contact_phone, owner_id),
+             contact_name, contact_phone, owner_id, microdistrict),
         )
         return cur.lastrowid
 
@@ -204,7 +247,7 @@ def get_vacancy(vid: int):
     with db() as conn:
         return _row(conn.execute(
             "SELECT v.*, p.city, p.address FROM vacancies v "
-            "JOIN pvz_points p ON v.pvz_id = p.id WHERE v.id = ?", (vid,)
+            "LEFT JOIN pvz_points p ON v.pvz_id = p.id WHERE v.id = ?", (vid,)
         ))
 
 
@@ -221,8 +264,8 @@ def get_vacancies_by_city(city: str):
     with db() as conn:
         return _rows(conn.execute(
             "SELECT v.*, p.city, p.address FROM vacancies v "
-            "JOIN pvz_points p ON v.pvz_id = p.id "
-            "WHERE p.city = ? AND v.is_active = 1 "
+            "LEFT JOIN pvz_points p ON v.pvz_id = p.id "
+            "WHERE v.is_active = 1 AND (p.city = ? OR v.microdistrict IS NOT NULL) "
             "ORDER BY v.created_at DESC", (city,)
         ))
 
