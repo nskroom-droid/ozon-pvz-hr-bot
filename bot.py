@@ -48,6 +48,7 @@ router = Router()
 class VacancyForm(StatesGroup):
     city = State()
     pvz = State()
+    microdistrict = State()
     title = State()
     salary_from = State()
     salary_to = State()
@@ -183,28 +184,13 @@ async def menu_create_vacancy(message: Message, state: FSMContext):
     if not is_admin(message.from_user.id):
         await message.answer("⛔ Только для работодателей.")
         return
-    cities = get_cities()
-    if not cities:
-        await message.answer("😔 Сначала добавьте ПВЗ через «📍 Добавить ПВЗ».")
-        return
-
-    # Город один — сразу переходим к выбору ПВЗ
-    if len(cities) == 1:
-        city = cities[0]
-        await state.update_data(city=city)
-        await state.set_state(VacancyForm.pvz)
-        await message.answer(
-            f"➕ <b>Создание вакансии</b>\n\n"
-            f"📍 <b>{city}</b>\n\nВыберите ПВЗ:",
-            reply_markup=kb.pvz_kb(city, "vpvz", "back:adminmenu", "◀️ Назад"),
-            parse_mode="HTML",
-        )
-        return
-
-    await state.set_state(VacancyForm.city)
+    city = "Екатеринбург"
+    await state.update_data(city=city)
+    await state.set_state(VacancyForm.microdistrict)
     await message.answer(
-        "➕ <b>Создание вакансии</b>\n\n📍 Выберите город:",
-        reply_markup=kb.cities_kb("vcity"),
+        f"➕ <b>Создание вакансии</b>\n\n"
+        f"📍 <b>{city}</b>\n\nВыберите микрорайон:",
+        reply_markup=kb.microdistricts_kb("vmd", "back:adminmenu", "◀️ Назад"),
         parse_mode="HTML",
     )
 
@@ -223,7 +209,7 @@ async def menu_my_vacancies(message: Message, state: FSMContext):
     for v in vacancies[:20]:
         await message.answer(
             f"💼 <b>{v['title']}</b> · {texts.salary_range(v['salary_from'], v['salary_to'])}\n"
-            f"📍 {v['address']}, {v['city']}\n"
+            f"{vac_location(v)}, {v['city']}\n"
             f"🕐 {v['schedule'] or '—'}",
             reply_markup=kb.admin_vacancy_kb(v["id"]),
             parse_mode="HTML",
@@ -491,16 +477,49 @@ async def cb_noop(callback: CallbackQuery):
     await callback.answer()
 
 
+def vac_location(v) -> str:
+    """Микрорайон, если есть; иначе адрес ПВЗ; иначе город."""
+    md = v.get("microdistrict") if hasattr(v, "get") else None
+    if md:
+        return f"🏘 {md}"
+    addr = v.get("address") if hasattr(v, "get") else None
+    if addr:
+        return f"📍 {addr}"
+    return "📍 —"
+
+
 # ==================== 4. СОСТОЯНИЯ: ВАКАНСИЯ ====================
 
 @router.callback_query(VacancyForm.city, F.data.startswith("vcity:"))
 async def vac_city(callback: CallbackQuery, state: FSMContext):
     city = callback.data.split(":", 1)[1]
     await state.update_data(city=city)
-    await state.set_state(VacancyForm.pvz)
+    await state.set_state(VacancyForm.microdistrict)
     await callback.message.edit_text(
-        f"📍 <b>{city}</b>\n\nВыберите ПВЗ:",
-        reply_markup=kb.pvz_kb(city, "vpvz", "back:vcities"),
+        f"📍 <b>{city}</b>\n\nВыберите микрорайон:",
+        reply_markup=kb.microdistricts_kb("vmd", "back:vcities"),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(VacancyForm.microdistrict, F.data == "back:vcities")
+async def vac_md_back_cities(callback: CallbackQuery, state: FSMContext):
+    await state.set_state(VacancyForm.city)
+    await callback.message.edit_text("📍 Выберите город:", reply_markup=kb.cities_kb("vcity"))
+    await callback.answer()
+
+
+@router.callback_query(VacancyForm.microdistrict, F.data.startswith("vmd:"))
+async def vac_microdistrict(callback: CallbackQuery, state: FSMContext):
+    md = callback.data.split(":", 1)[1]
+    data = await state.get_data()
+    city = data.get("city") or "Екатеринбург"
+    await state.update_data(microdistrict=md)
+    await state.set_state(VacancyForm.title)
+    await callback.message.edit_text(
+        f"🏘 Микрорайон: <b>{md}</b>, {city}\n\n"
+        f"Введите название вакансии:\n<i>Например: Оператор ПВЗ</i>",
         parse_mode="HTML",
     )
     await callback.answer()
@@ -636,7 +655,7 @@ async def vac_contact_phone(message: Message, state: FSMContext):
 
     try:
         vid = create_vacancy(
-            pvz_id=data["pvz_id"],
+            pvz_id=None,
             title=data["title"],
             salary_from=data.get("salary_from"),
             salary_to=data.get("salary_to"),
@@ -645,6 +664,7 @@ async def vac_contact_phone(message: Message, state: FSMContext):
             contact_name=data.get("contact_name"),
             contact_phone=data.get("contact_phone"),
             owner_id=message.from_user.id,
+            microdistrict=data.get("microdistrict"),
         )
     except Exception as e:
         logger.exception("Ошибка создания вакансии")
@@ -827,7 +847,7 @@ async def finish_application(message: Message, state: FSMContext, user, cover):
     await message.answer(
         f"✅ <b>Отклик отправлен!</b>\n\n"
         f"💼 {vacancy['title']}\n"
-        f"📍 {vacancy['address']}, {vacancy['city']}\n\n"
+        f"{vac_location(vacancy)}, {vacancy['city']}\n\n"
         f"Работодатель свяжется с вами.",
         reply_markup=kb.main_menu(role_of(user.id)),
         parse_mode="HTML",
@@ -843,7 +863,7 @@ async def finish_application(message: Message, state: FSMContext, user, cover):
             "🔔 <b>Новый отклик на вакансию</b>",
             "",
             f"💼 {vacancy['title']}",
-            f"📍 {vacancy['address']}, {vacancy['city']}",
+            f"{vac_location(vacancy)}, {vacancy['city']}",
             "",
             f"👤 <b>{seeker['name'] if seeker else user.first_name}</b>",
             f"✈️ Telegram: {user.first_name}"
@@ -882,7 +902,7 @@ async def finish_application(message: Message, state: FSMContext, user, cover):
         message.bot,
         f"🔔 <b>Новый отклик</b>\n\n"
         f"💼 {vacancy['title']}\n"
-        f"📍 {vacancy['address']}, {vacancy['city']}\n"
+        f"{vac_location(vacancy)}, {vacancy['city']}\n"
         f"👤 {user.first_name} (@{user.username or '—'})\n"
         f"💬 {cover or '—'}",
     )
@@ -1099,7 +1119,7 @@ async def admin_app_status(callback: CallbackQuery):
     label = texts.STATUS.get(status, status)
     await callback.message.edit_text(
         f"{label}\n\n💼 {application['title']}\n"
-        f"📍 {application['address']}, {application['city']}",
+        f"{vac_location(application)}, {application['city']}",
         parse_mode="HTML",
     )
     await callback.answer("Готово")
@@ -1108,7 +1128,7 @@ async def admin_app_status(callback: CallbackQuery):
             application["user_id"],
             f"📢 Статус вашего отклика обновлён:\n\n"
             f"💼 <b>{application['title']}</b>\n"
-            f"📍 {application['address']}, {application['city']}\n"
+            f"{vac_location(application)}, {application['city']}\n"
             f"Статус: <b>{label}</b>",
             parse_mode="HTML",
         )
