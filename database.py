@@ -46,6 +46,8 @@ def init_db():
             salary_to INTEGER,
             schedule TEXT,
             description TEXT,
+            contact_name TEXT,
+            contact_phone TEXT,
             is_active INTEGER DEFAULT 1,
             created_at TEXT DEFAULT (datetime('now')),
             FOREIGN KEY (pvz_id) REFERENCES pvz_points(id)
@@ -62,7 +64,22 @@ def init_db():
             FOREIGN KEY (user_id) REFERENCES users(telegram_id)
         );
 
+        CREATE TABLE IF NOT EXISTS job_seekers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            birth_date TEXT,
+            official TEXT,
+            term TEXT,
+            city TEXT,
+            comment TEXT,
+            status TEXT DEFAULT 'new',
+            created_at TEXT DEFAULT (datetime('now'))
+        );
+
         CREATE INDEX IF NOT EXISTS idx_vac_pvz ON vacancies(pvz_id);
+        CREATE INDEX IF NOT EXISTS idx_seeker_user ON job_seekers(user_id);
         CREATE INDEX IF NOT EXISTS idx_app_vac ON applications(vacancy_id);
         CREATE INDEX IF NOT EXISTS idx_pvz_city ON pvz_points(city);
     """)
@@ -152,11 +169,13 @@ def count_pvz():
 
 # === Вакансии ===
 
-def create_vacancy(pvz_id, title, salary_from=None, salary_to=None, schedule=None, description=None):
+def create_vacancy(pvz_id, title, salary_from=None, salary_to=None, schedule=None,
+                   description=None, contact_name=None, contact_phone=None):
     conn = get_connection()
     cur = conn.execute(
-        "INSERT INTO vacancies (pvz_id, title, salary_from, salary_to, schedule, description) VALUES (?, ?, ?, ?, ?, ?)",
-        (pvz_id, title, salary_from, salary_to, schedule, description)
+        "INSERT INTO vacancies (pvz_id, title, salary_from, salary_to, schedule, description, "
+        "contact_name, contact_phone) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (pvz_id, title, salary_from, salary_to, schedule, description, contact_name, contact_phone)
     )
     conn.commit()
     vid = cur.lastrowid
@@ -281,3 +300,51 @@ def count_applications():
     n = conn.execute("SELECT COUNT(*) c FROM applications").fetchone()['c']
     conn.close()
     return n
+
+
+# === Анкеты соискателей ===
+
+def create_job_seeker(user_id, name, phone, birth_date=None, official=None,
+                      term=None, city=None, comment=None):
+    conn = get_connection()
+    cur = conn.execute(
+        "INSERT INTO job_seekers (user_id, name, phone, birth_date, official, term, city, comment) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (user_id, name, phone, birth_date, official, term, city, comment)
+    )
+    conn.commit()
+    sid = cur.lastrowid
+    conn.close()
+    return sid
+
+
+def get_job_seekers(limit=50):
+    conn = get_connection()
+    rows = conn.execute(
+        "SELECT * FROM job_seekers ORDER BY created_at DESC LIMIT ?", (limit,)
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def get_user_job_seekers(user_id):
+    conn = get_connection()
+    rows = conn.execute(
+        "SELECT * FROM job_seekers WHERE user_id = ? ORDER BY created_at DESC", (user_id,)
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def count_job_seekers():
+    conn = get_connection()
+    n = conn.execute("SELECT COUNT(*) c FROM job_seekers").fetchone()['c']
+    conn.close()
+    return n
+
+
+def update_seeker_status(sid, status):
+    conn = get_connection()
+    conn.execute("UPDATE job_seekers SET status = ? WHERE id = ?", (status, sid))
+    conn.commit()
+    conn.close()
