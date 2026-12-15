@@ -112,36 +112,27 @@ async def cmd_start(message: Message, state: FSMContext):
     upsert_user(uid, message.from_user.username or "", message.from_user.first_name or "")
 
     user = get_user(uid)
+    current = user.get("role") if user else None
 
-    # Роль уже выбрана — показываем её меню
-    if user and user.get("role"):
-        label = "💼 Работодатель" if user["role"] == "admin" else "🔍 Соискатель"
-        await message.answer(
+    if current:
+        label = "💼 Работодатель" if current == "admin" else "🔍 Соискатель"
+        header = (
             f"👋 С возвращением, {message.from_user.first_name}!\n\n"
-            f"Ваша роль: <b>{label}</b>\n"
-            f"Сменить — кнопка «{kb.BTN_SWITCH_ROLE}».",
-            reply_markup=kb.main_menu(user["role"]),
-            parse_mode="HTML",
+            f"Сейчас вы — <b>{label}</b>.\n"
+            f"В базе: <b>{count_pvz()}</b> ПВЗ."
         )
-        return
-
-    # Первый вход админа — сразу работодатель
-    if is_admin(uid):
-        set_user_role(uid, "admin")
-        await message.answer(
-            f"👋 Привет, {message.from_user.first_name}!\n\n"
-            f"Вы — 💼 <b>работодатель</b>.\n"
-            f"В базе: <b>{count_pvz()}</b> ПВЗ.\n\n"
-            f"Сменить роль — кнопка «{kb.BTN_SWITCH_ROLE}».",
-            reply_markup=kb.main_menu("admin"),
-            parse_mode="HTML",
+    else:
+        header = (
+            f"👋 Добро пожаловать, {message.from_user.first_name}!\n\n"
+            f"📍 Работаем по Свердловской области.\n"
+            f"В базе: <b>{count_pvz()}</b> ПВЗ."
         )
-        return
 
     await message.answer(
-        "👋 Добро пожаловать в бот подбора персонала на ПВЗ Ozon!\n\n"
-        "📍 Работаем по Свердловской области.\n\n"
-        "Выберите роль:",
+        f"{header}\n\n"
+        f"<b>Кем вы хотите быть?</b>\n\n"
+        f"🔍 <b>Соискатель</b> — найти работу, анкета, отклики\n"
+        f"💼 <b>Работодатель</b> — вакансии, отклики, анкеты",
         reply_markup=kb.role_kb(),
         parse_mode="HTML",
     )
@@ -370,12 +361,6 @@ async def cb_role(callback: CallbackQuery, state: FSMContext):
 
 @router.callback_query(F.data == "noop")
 async def cb_noop(callback: CallbackQuery):
-    await callback.answer()
-
-
-@router.callback_query(F.data == "skip")
-async def cb_skip_universal(callback: CallbackQuery):
-    """Заглушка: конкретные состояния перехватывают skip раньше."""
     await callback.answer()
 
 
