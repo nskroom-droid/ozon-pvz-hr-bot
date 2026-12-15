@@ -25,9 +25,11 @@ from database import (
     count_vacancies, create_application, create_pvz_seeker, create_vacancy,
     get_active_vacancies, get_application, get_applications, get_cities,
     get_vacancies_by_city,
-    get_pvz, get_pvz_seekers, get_user, get_user_applications,
+    get_pvz, get_pvz_seeker, get_pvz_seekers, get_pvz_seekers_by_city,
+    get_seeker_cities, get_user, get_user_applications,
     get_user_pvz_seekers, get_vacancies_by_pvz, get_vacancy, has_applied,
-    init_db, set_application_status, set_pvz_seeker_status, set_user_role,
+    delete_pvz_seeker, init_db, set_application_status, set_pvz_seeker_status,
+    set_user_role,
     upsert_user,
 )
 
@@ -235,21 +237,57 @@ async def menu_pvz_seekers(message: Message, state: FSMContext):
     if not is_admin(message.from_user.id):
         await message.answer("⛔ Только для работодателей.")
         return
-    seekers = get_pvz_seekers(30)
-    if not seekers:
+    cities = get_seeker_cities()
+    if not cities:
         await message.answer("🏪 Анкет пока нет.")
         return
     await message.answer(
-        f"🏪 <b>Анкеты «Ищу работу в ПВЗ» ({len(seekers)}):</b>", parse_mode="HTML"
+        f"🏪 <b>Анкеты «Ищу работу в ПВЗ»</b>\n\n"
+        f"Городов с анкетами: <b>{len(cities)}</b>\n\n"
+        f"📍 Выберите город:",
+        reply_markup=kb.seeker_cities_kb(),
+        parse_mode="HTML",
     )
-    for s in seekers[:20]:
-        await message.answer(
-            f"{texts.STATUS.get(s['status'], '🆕')} <b>{s['name']}</b>\n\n"
-            f"{texts.pvz_seeker_card(s)}\n\n"
-            f"🕐 {s['created_at'][:16]}",
-            reply_markup=kb.seeker_status_kb(s["id"]),
+
+
+@router.callback_query(F.data.startswith("scity:"))
+async def admin_seekers_city(callback: CallbackQuery):
+    city = callback.data.split(":", 1)[1]
+    seekers = get_pvz_seekers_by_city(city)
+
+    if not seekers:
+        await callback.message.edit_text(
+            f"📍 <b>{city}</b>\n\n😔 Анкет пока нет.",
+            reply_markup=kb.back_kb("back:scities", "◀️ Другой город"),
             parse_mode="HTML",
         )
+        await callback.answer()
+        return
+
+    lines = [f"📍 <b>{city}</b>", f"🏪 Анкет: <b>{len(seekers)}</b>", ""]
+    for i, s in enumerate(seekers[:20], 1):
+        lines.append(texts.seeker_list_item(s, i))
+        lines.append("")
+
+    await callback.message.edit_text(
+        "\n".join(lines).strip(),
+        reply_markup=kb.back_kb("back:scities", "◀️ Другой город"),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "back:scities")
+async def admin_back_scities(callback: CallbackQuery):
+    cities = get_seeker_cities()
+    await callback.message.edit_text(
+        f"🏪 <b>Анкеты «Ищу работу в ПВЗ»</b>\n\n"
+        f"Городов с анкетами: <b>{len(cities)}</b>\n\n"
+        f"📍 Выберите город:",
+        reply_markup=kb.seeker_cities_kb(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
 
 
 @router.message(F.text == kb.BTN_ADD_PVZ)
@@ -294,9 +332,48 @@ async def menu_my_seeker_forms(message: Message, state: FSMContext):
         text += (
             f"{texts.STATUS.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
             f"   📱 {s['phone']} · 🏙 {s.get('city') or '—'}\n"
-            f"   📅 {s['created_at'][:16]}\n\n"
+            f"   📅 {texts.created_at(s['created_at'])}\n\n"
         )
-    await message.answer(text, parse_mode="HTML")
+    text += "🗑 Чтобы удалить анкету — нажмите кнопку ниже."
+    await message.answer(
+        text, reply_markup=kb.my_seekers_kb(seekers[:10]), parse_mode="HTML"
+    )
+
+
+@router.callback_query(F.data.startswith("delask:"))
+async def seeker_delete_ask(callback: CallbackQuery):
+    sid = int(callback.data.split(":", 1)[1])
+    seeker = get_pvz_seeker(sid)
+    if not seeker or seeker["user_id"] != callback.from_user.id:
+        await callback.answer("Анкета не найдена", show_alert=True)
+        return
+    await callback.message.edit_text(
+        f"🗑 <b>Удалить анкету?</b>\n\n"
+        f"👤 {seeker['name']}\n"
+        f"📱 {seeker['phone']}\n"
+        f"🏙 {seeker.get('city') or '—'}\n"
+        f"📅 {texts.created_at(seeker['created_at'])}\n\n"
+        f"Действие необратимо.",
+        reply_markup=kb.confirm_delete_kb(sid),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "delno")
+async def seeker_delete_cancel(callback: CallbackQuery):
+    await callback.message.edit_text("❌ Удаление отменено.")
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("delyes:"))
+async def seeker_delete_confirm(callback: CallbackQuery):
+    sid = int(callback.data.split(":", 1)[1])
+    if delete_pvz_seeker(sid, callback.from_user.id):
+        await callback.message.edit_text("✅ Анкета удалена.")
+    else:
+        await callback.message.edit_text("❌ Анкета не найдена или уже удалена.")
+    await callback.answer()
 
 
 @router.message(F.text == kb.BTN_MY_APPLICATIONS)
