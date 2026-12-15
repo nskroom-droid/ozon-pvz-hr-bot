@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS vacancies (
     contact_name  TEXT,
     contact_phone TEXT,
     is_active     INTEGER DEFAULT 1,
+    owner_id      INTEGER,
     created_at    TEXT DEFAULT (datetime('now'))
 );
 
@@ -110,6 +111,7 @@ MIGRATIONS = {
     "vacancies": {
         "contact_name": "TEXT",
         "contact_phone": "TEXT",
+        "owner_id": "INTEGER",
     },
 }
 
@@ -186,13 +188,14 @@ def count_pvz() -> int:
 
 def create_vacancy(pvz_id: int, title: str, salary_from=None, salary_to=None,
                    schedule=None, description=None, contact_name=None,
-                   contact_phone=None) -> int:
+                   contact_phone=None, owner_id=None) -> int:
     with db() as conn:
         cur = conn.execute(
             "INSERT INTO vacancies (pvz_id, title, salary_from, salary_to, schedule, "
-            "description, contact_name, contact_phone) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "description, contact_name, contact_phone, owner_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (pvz_id, title, salary_from, salary_to, schedule, description,
-             contact_name, contact_phone),
+             contact_name, contact_phone, owner_id),
         )
         return cur.lastrowid
 
@@ -252,6 +255,15 @@ def create_application(vacancy_id: int, user_id: int, cover_letter=None) -> int:
             (vacancy_id, user_id, cover_letter),
         )
         return cur.lastrowid
+
+
+def get_vacancy_owner(vacancy_id: int):
+    """Telegram ID работодателя, создавшего вакансию."""
+    with db() as conn:
+        row = conn.execute(
+            "SELECT owner_id FROM vacancies WHERE id = ?", (vacancy_id,)
+        ).fetchone()
+        return row["owner_id"] if row else None
 
 
 def has_applied(vacancy_id: int, user_id: int) -> bool:
