@@ -822,20 +822,48 @@ async def finish_application(message: Message, state: FSMContext, user, cover):
         reply_markup=kb.main_menu(role_of(user.id)),
         parse_mode="HTML",
     )
-    # Уведомляем работодателя в личку
+    # Уведомляем работодателя в личку — с полной анкетой соискателя
     owner_id = get_vacancy_owner(vid)
     if owner_id:
+        seeker = get_user_pvz_seekers(user.id)
+        seeker = seeker[0] if seeker else None
+        salary = f"{seeker['salary_want']} ₽" if seeker and seeker.get("salary_want") else "—"
+
+        lines = [
+            "🔔 <b>Новый отклик на вакансию</b>",
+            "",
+            f"💼 {vacancy['title']}",
+            f"📍 {vacancy['address']}, {vacancy['city']}",
+            "",
+            f"👤 <b>{seeker['name'] if seeker else user.first_name}</b>",
+            f"✈️ Telegram: {user.first_name}"
+            f"{' (@' + user.username + ')' if user.username else ''}",
+        ]
+        if seeker:
+            lines += [
+                f"📱 {seeker['phone']}",
+                f"🎂 {seeker.get('birth_date') or '—'}",
+                f"🏙 {seeker.get('city') or '—'}",
+                f"💼 Опыт: {texts.EXPERIENCE.get(seeker.get('experience'), '—')}",
+                f"🪪 Гражданство: {texts.CITIZENSHIP.get(seeker.get('citizenship'), '—')}",
+                f"🕐 Смены: {texts.SHIFTS.get(seeker.get('shifts'), '—')}",
+                f"💰 Зарплата: {salary}",
+                f"📋 Официально: {texts.OFFICIAL.get(seeker.get('official'), '—')}",
+                f"📅 Срок: {texts.TERM.get(seeker.get('term'), '—')}",
+                f"💬 О себе: {seeker.get('comment') or '—'}",
+            ]
+        else:
+            lines.append("⚠️ Анкета не заполнена")
+        lines += [
+            "",
+            f"✍️ <b>Сопроводительное:</b> {cover or '—'}",
+            "",
+            "Открыть отклики: «📋 Мои вакансии» → «👥 Отклики».",
+        ]
+
         try:
             await message.bot.send_message(
-                owner_id,
-                f"🔔 <b>Новый отклик на вакансию</b>\n\n"
-                f"💼 {vacancy['title']}\n"
-                f"📍 {vacancy['address']}, {vacancy['city']}\n\n"
-                f"👤 <b>{user.first_name}</b>"
-                f"{' (@' + user.username + ')' if user.username else ''}\n"
-                f"💬 {cover or '—'}\n\n"
-                f"Открыть отклики: «📋 Мои вакансии» → «👥 Отклики».",
-                parse_mode="HTML",
+                owner_id, "\n".join(lines), parse_mode="HTML"
             )
         except Exception as e:
             logger.warning("Не удалось уведомить работодателя %s: %s", owner_id, e)
