@@ -108,6 +108,35 @@ def seeker_list_item(s: dict, index: int) -> str:
     )
 
 
+def my_application_card(a: dict) -> str:
+    """Карточка отклика для соискателя: вакансия + работодатель + статус."""
+    if a.get("salary_from") and a.get("salary_to"):
+        salary = f"{a['salary_from']}–{a['salary_to']} ₽"
+    elif a.get("salary_from"):
+        salary = f"от {a['salary_from']} ₽"
+    elif a.get("salary_to"):
+        salary = f"до {a['salary_to']} ₽"
+    else:
+        salary = "не указана"
+
+    lines = [
+        f"{STATUS.get(a['status'], '🆕')} <b>{a['title']}</b>",
+        f"📍 {a['address']}, {a['city']}",
+        f"💰 {salary}",
+        f"⏰ График: {a.get('schedule') or '—'}",
+        f"📝 {a.get('description') or '—'}",
+        "",
+        f"👤 Работодатель: {a.get('contact_name') or '—'}",
+        f"📱 {a.get('contact_phone') or '—'}",
+        "",
+        f"✍️ Ваше письмо: {a.get('cover_letter') or '—'}",
+        f"🗓 Отклик: {created_at(a.get('created_at'))}",
+    ]
+    if not a.get("is_active"):
+        lines.insert(0, "🚫 <i>Вакансия закрыта</i>")
+    return "\n".join(lines)
+
+
 def application_card(a: dict) -> str:
     """Полная карточка отклика: анкета соискателя + сопроводительное письмо."""
     tg_name = a.get("first_name") or a.get("username") or "Аноним"
