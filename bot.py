@@ -83,6 +83,7 @@ def is_admin(uid: int) -> bool:
 
 
 def role_of(uid: int) -> str:
+    """Сохранённая роль важнее списка админов — пользователь может переключаться."""
     user = get_user(uid)
     if user and user.get("role"):
         return user["role"]
@@ -110,22 +111,30 @@ async def cmd_start(message: Message, state: FSMContext):
     uid = message.from_user.id
     upsert_user(uid, message.from_user.username or "", message.from_user.first_name or "")
 
+    user = get_user(uid)
+
+    # Роль уже выбрана — показываем её меню
+    if user and user.get("role"):
+        label = "💼 Работодатель" if user["role"] == "admin" else "🔍 Соискатель"
+        await message.answer(
+            f"👋 С возвращением, {message.from_user.first_name}!\n\n"
+            f"Ваша роль: <b>{label}</b>\n"
+            f"Сменить — кнопка «{kb.BTN_SWITCH_ROLE}».",
+            reply_markup=kb.main_menu(user["role"]),
+            parse_mode="HTML",
+        )
+        return
+
+    # Первый вход админа — сразу работодатель
     if is_admin(uid):
         set_user_role(uid, "admin")
         await message.answer(
             f"👋 Привет, {message.from_user.first_name}!\n\n"
             f"Вы — 💼 <b>работодатель</b>.\n"
-            f"В базе: <b>{count_pvz()}</b> ПВЗ.",
+            f"В базе: <b>{count_pvz()}</b> ПВЗ.\n\n"
+            f"Сменить роль — кнопка «{kb.BTN_SWITCH_ROLE}».",
             reply_markup=kb.main_menu("admin"),
             parse_mode="HTML",
-        )
-        return
-
-    user = get_user(uid)
-    if user and user.get("role"):
-        await message.answer(
-            f"👋 С возвращением, {message.from_user.first_name}!",
-            reply_markup=kb.main_menu(user["role"]),
         )
         return
 
@@ -314,6 +323,19 @@ async def menu_my_applications(message: Message, state: FSMContext):
     await message.answer(text, parse_mode="HTML")
 
 
+@router.message(F.text == kb.BTN_SWITCH_ROLE)
+async def menu_switch_role(message: Message, state: FSMContext):
+    await state.clear()
+    await message.answer(
+        "🔄 <b>Смена роли</b>\n\n"
+        "Выберите, кем хотите быть сейчас:\n\n"
+        "🔍 <b>Соискатель</b> — поиск работы, анкета, отклики\n"
+        "💼 <b>Работодатель</b> — вакансии, отклики, анкеты",
+        reply_markup=kb.role_kb(),
+        parse_mode="HTML",
+    )
+
+
 @router.message(F.text == kb.BTN_PROFILE)
 async def menu_profile(message: Message, state: FSMContext):
     await state.clear()
@@ -340,7 +362,9 @@ async def cb_role(callback: CallbackQuery, state: FSMContext):
     set_user_role(callback.from_user.id, role)
     label = "💼 Работодатель" if role == "admin" else "🔍 Соискатель"
     await callback.message.edit_text(f"✅ Роль: <b>{label}</b>", parse_mode="HTML")
-    await callback.message.answer("Главное меню:", reply_markup=kb.main_menu(role))
+    await callback.message.answer(
+        "Главное меню:", reply_markup=kb.main_menu(role)
+    )
     await callback.answer()
 
 
