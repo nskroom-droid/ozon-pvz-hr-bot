@@ -1,13 +1,13 @@
 """Работа с базой данных SQLite."""
 import sqlite3
 import os
-from datetime import datetime
 from config import DATABASE_PATH
 
 
 def get_connection():
-    """Получить соединение с БД."""
-    os.makedirs(os.path.dirname(DATABASE_PATH), exist_ok=True)
+    d = os.path.dirname(DATABASE_PATH)
+    if d:
+        os.makedirs(d, exist_ok=True)
     conn = sqlite3.connect(DATABASE_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
@@ -16,14 +16,13 @@ def get_connection():
 
 
 def init_db():
-    """Инициализировать базу данных."""
     conn = get_connection()
     conn.executescript("""
         CREATE TABLE IF NOT EXISTS users (
             telegram_id INTEGER PRIMARY KEY,
             username TEXT,
             first_name TEXT,
-            role TEXT DEFAULT 'applicant' CHECK(role IN ('admin', 'applicant')),
+            role TEXT DEFAULT 'applicant',
             city TEXT,
             phone TEXT,
             created_at TEXT DEFAULT (datetime('now'))
@@ -57,14 +56,14 @@ def init_db():
             vacancy_id INTEGER NOT NULL,
             user_id INTEGER NOT NULL,
             cover_letter TEXT,
-            status TEXT DEFAULT 'new' CHECK(status IN ('new', 'reviewed', 'accepted', 'rejected')),
+            status TEXT DEFAULT 'new',
             created_at TEXT DEFAULT (datetime('now')),
             FOREIGN KEY (vacancy_id) REFERENCES vacancies(id),
             FOREIGN KEY (user_id) REFERENCES users(telegram_id)
         );
 
-        CREATE INDEX IF NOT EXISTS idx_vacancies_pvz ON vacancies(pvz_id);
-        CREATE INDEX IF NOT EXISTS idx_applications_vacancy ON applications(vacancy_id);
+        CREATE INDEX IF NOT EXISTS idx_vac_pvz ON vacancies(pvz_id);
+        CREATE INDEX IF NOT EXISTS idx_app_vac ON applications(vacancy_id);
         CREATE INDEX IF NOT EXISTS idx_pvz_city ON pvz_points(city);
     """)
     conn.commit()
@@ -73,40 +72,33 @@ def init_db():
 
 # === Пользователи ===
 
-def get_user(telegram_id):
+def get_user(tid):
     conn = get_connection()
-    user = conn.execute("SELECT * FROM users WHERE telegram_id = ?", (telegram_id,)).fetchone()
+    row = conn.execute("SELECT * FROM users WHERE telegram_id = ?", (tid,)).fetchone()
     conn.close()
-    return dict(user) if user else None
+    return dict(row) if row else None
 
 
-def create_user(telegram_id, username, first_name, role='applicant'):
+def create_user(tid, username, first_name, role='applicant'):
     conn = get_connection()
     conn.execute(
         "INSERT OR IGNORE INTO users (telegram_id, username, first_name, role) VALUES (?, ?, ?, ?)",
-        (telegram_id, username, first_name, role)
+        (tid, username, first_name, role)
     )
     conn.commit()
     conn.close()
 
 
-def update_user_role(telegram_id, role):
+def update_user_role(tid, role):
     conn = get_connection()
-    conn.execute("UPDATE users SET role = ? WHERE telegram_id = ?", (role, telegram_id))
+    conn.execute("UPDATE users SET role = ? WHERE telegram_id = ?", (role, tid))
     conn.commit()
     conn.close()
 
 
-def update_user_city(telegram_id, city):
+def update_user_phone(tid, phone):
     conn = get_connection()
-    conn.execute("UPDATE users SET city = ? WHERE telegram_id = ?", (city, telegram_id))
-    conn.commit()
-    conn.close()
-
-
-def update_user_phone(telegram_id, phone):
-    conn = get_connection()
-    conn.execute("UPDATE users SET phone = ? WHERE telegram_id = ?", (phone, telegram_id))
+    conn.execute("UPDATE users SET phone = ? WHERE telegram_id = ?", (phone, tid))
     conn.commit()
     conn.close()
 
@@ -115,143 +107,177 @@ def update_user_phone(telegram_id, phone):
 
 def get_all_cities():
     conn = get_connection()
-    cities = conn.execute("SELECT DISTINCT city FROM pvz_points WHERE is_active = 1 ORDER BY city").fetchall()
+    rows = conn.execute(
+        "SELECT DISTINCT city FROM pvz_points WHERE is_active = 1 ORDER BY city"
+    ).fetchall()
     conn.close()
-    return [row['city'] for row in cities]
+    return [r['city'] for r in rows]
 
 
 def get_pvz_by_city(city):
     conn = get_connection()
-    pvz_list = conn.execute(
+    rows = conn.execute(
         "SELECT * FROM pvz_points WHERE city = ? AND is_active = 1 ORDER BY address",
         (city,)
     ).fetchall()
     conn.close()
-    return [dict(row) for row in pvz_list]
+    return [dict(r) for r in rows]
 
 
 def get_pvz_by_id(pvz_id):
     conn = get_connection()
-    pvz = conn.execute("SELECT * FROM pvz_points WHERE id = ?", (pvz_id,)).fetchone()
+    row = conn.execute("SELECT * FROM pvz_points WHERE id = ?", (pvz_id,)).fetchone()
     conn.close()
-    return dict(pvz) if pvz else None
+    return dict(row) if row else None
 
 
 def add_pvz_point(city, address, lat=None, lon=None, ozon_code=None):
     conn = get_connection()
-    cursor = conn.execute(
+    cur = conn.execute(
         "INSERT INTO pvz_points (city, address, lat, lon, ozon_code) VALUES (?, ?, ?, ?, ?)",
         (city, address, lat, lon, ozon_code)
     )
     conn.commit()
-    pvz_id = cursor.lastrowid
+    pid = cur.lastrowid
     conn.close()
-    return pvz_id
+    return pid
+
+
+def count_pvz():
+    conn = get_connection()
+    n = conn.execute("SELECT COUNT(*) c FROM pvz_points WHERE is_active = 1").fetchone()['c']
+    conn.close()
+    return n
 
 
 # === Вакансии ===
 
 def create_vacancy(pvz_id, title, salary_from=None, salary_to=None, schedule=None, description=None):
     conn = get_connection()
-    cursor = conn.execute(
+    cur = conn.execute(
         "INSERT INTO vacancies (pvz_id, title, salary_from, salary_to, schedule, description) VALUES (?, ?, ?, ?, ?, ?)",
         (pvz_id, title, salary_from, salary_to, schedule, description)
     )
     conn.commit()
-    vacancy_id = cursor.lastrowid
+    vid = cur.lastrowid
     conn.close()
-    return vacancy_id
+    return vid
+
+
+def get_vacancy_by_id(vid):
+    conn = get_connection()
+    row = conn.execute(
+        "SELECT v.*, p.city, p.address FROM vacancies v JOIN pvz_points p ON v.pvz_id = p.id WHERE v.id = ?",
+        (vid,)
+    ).fetchone()
+    conn.close()
+    return dict(row) if row else None
 
 
 def get_vacancies_by_pvz(pvz_id):
     conn = get_connection()
-    vacancies = conn.execute(
-        "SELECT v.*, p.city, p.address FROM vacancies v JOIN pvz_points p ON v.pvz_id = p.id WHERE v.pvz_id = ? AND v.is_active = 1 ORDER BY v.created_at DESC",
+    rows = conn.execute(
+        "SELECT * FROM vacancies WHERE pvz_id = ? AND is_active = 1 ORDER BY created_at DESC",
         (pvz_id,)
     ).fetchall()
     conn.close()
-    return [dict(row) for row in vacancies]
+    return [dict(r) for r in rows]
 
 
-def get_vacancy_by_id(vacancy_id):
+def get_all_active_vacancies():
     conn = get_connection()
-    vacancy = conn.execute(
-        "SELECT v.*, p.city, p.address FROM vacancies v JOIN pvz_points p ON v.pvz_id = p.id WHERE v.id = ?",
-        (vacancy_id,)
-    ).fetchone()
+    rows = conn.execute(
+        "SELECT v.*, p.city, p.address FROM vacancies v JOIN pvz_points p ON v.pvz_id = p.id "
+        "WHERE v.is_active = 1 ORDER BY v.created_at DESC"
+    ).fetchall()
     conn.close()
-    return dict(vacancy) if vacancy else None
+    return [dict(r) for r in rows]
 
 
-def get_active_vacancies_count():
+def close_vacancy(vid):
     conn = get_connection()
-    count = conn.execute("SELECT COUNT(*) as cnt FROM vacancies WHERE is_active = 1").fetchone()
+    conn.execute("UPDATE vacancies SET is_active = 0 WHERE id = ?", (vid,))
+    conn.commit()
     conn.close()
-    return count['cnt']
+
+
+def count_active_vacancies():
+    conn = get_connection()
+    n = conn.execute("SELECT COUNT(*) c FROM vacancies WHERE is_active = 1").fetchone()['c']
+    conn.close()
+    return n
 
 
 # === Отклики ===
 
 def create_application(vacancy_id, user_id, cover_letter=None):
     conn = get_connection()
-    cursor = conn.execute(
+    cur = conn.execute(
         "INSERT INTO applications (vacancy_id, user_id, cover_letter) VALUES (?, ?, ?)",
         (vacancy_id, user_id, cover_letter)
     )
     conn.commit()
-    app_id = cursor.lastrowid
+    aid = cur.lastrowid
     conn.close()
-    return app_id
+    return aid
 
 
-def get_applications_by_vacancy(vacancy_id):
+def has_applied(vacancy_id, user_id):
     conn = get_connection()
-    apps = conn.execute(
-        """SELECT a.*, u.username, u.first_name, u.phone, u.city as user_city
-           FROM applications a
-           JOIN users u ON a.user_id = u.telegram_id
-           WHERE a.vacancy_id = ?
-           ORDER BY a.created_at DESC""",
-        (vacancy_id,)
+    row = conn.execute(
+        "SELECT 1 FROM applications WHERE vacancy_id = ? AND user_id = ?",
+        (vacancy_id, user_id)
+    ).fetchone()
+    conn.close()
+    return row is not None
+
+
+def get_applications_by_vacancy(vid):
+    conn = get_connection()
+    rows = conn.execute(
+        "SELECT a.*, u.first_name, u.username, u.phone FROM applications a "
+        "LEFT JOIN users u ON a.user_id = u.telegram_id "
+        "WHERE a.vacancy_id = ? ORDER BY a.created_at DESC",
+        (vid,)
     ).fetchall()
     conn.close()
-    return [dict(row) for row in apps]
+    return [dict(r) for r in rows]
 
 
 def get_user_applications(user_id):
     conn = get_connection()
-    apps = conn.execute(
-        """SELECT a.*, v.title, v.salary_from, v.salary_to, p.city, p.address
-           FROM applications a
-           JOIN vacancies v ON a.vacancy_id = v.id
-           JOIN pvz_points p ON v.pvz_id = p.id
-           WHERE a.user_id = ?
-           ORDER BY a.created_at DESC""",
+    rows = conn.execute(
+        "SELECT a.*, v.title, v.salary_from, v.salary_to, p.city, p.address "
+        "FROM applications a JOIN vacancies v ON a.vacancy_id = v.id "
+        "JOIN pvz_points p ON v.pvz_id = p.id "
+        "WHERE a.user_id = ? ORDER BY a.created_at DESC",
         (user_id,)
     ).fetchall()
     conn.close()
-    return [dict(row) for row in apps]
+    return [dict(r) for r in rows]
 
 
-def has_applied(user_id, vacancy_id):
+def update_application_status(aid, status):
     conn = get_connection()
-    exists = conn.execute(
-        "SELECT 1 FROM applications WHERE user_id = ? AND vacancy_id = ?",
-        (user_id, vacancy_id)
-    ).fetchone()
-    conn.close()
-    return exists is not None
-
-
-def update_application_status(app_id, status):
-    conn = get_connection()
-    conn.execute("UPDATE applications SET status = ? WHERE id = ?", (status, app_id))
+    conn.execute("UPDATE applications SET status = ? WHERE id = ?", (status, aid))
     conn.commit()
     conn.close()
 
 
-def get_all_applications_count():
+def get_application_by_id(aid):
     conn = get_connection()
-    count = conn.execute("SELECT COUNT(*) as cnt FROM applications").fetchone()
+    row = conn.execute(
+        "SELECT a.*, v.title, p.city, p.address FROM applications a "
+        "JOIN vacancies v ON a.vacancy_id = v.id "
+        "JOIN pvz_points p ON v.pvz_id = p.id WHERE a.id = ?",
+        (aid,)
+    ).fetchone()
     conn.close()
-    return count['cnt']
+    return dict(row) if row else None
+
+
+def count_applications():
+    conn = get_connection()
+    n = conn.execute("SELECT COUNT(*) c FROM applications").fetchone()['c']
+    conn.close()
+    return n
