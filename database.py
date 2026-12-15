@@ -253,10 +253,11 @@ def get_pvz(pvz_id: int):
         return _row(conn.execute("SELECT * FROM pvz_points WHERE id = ?", (pvz_id,)))
 
 
-def add_pvz(city: str, address: str):
+def add_pvz(city: str, address: str, district: str = None):
     with db() as conn:
         cur = conn.execute(
-            "INSERT INTO pvz_points (city, address) VALUES (?, ?)", (city, address)
+            "INSERT INTO pvz_points (city, address, district) VALUES (?, ?, ?)",
+            (city, address, district),
         )
         return cur.lastrowid
 
