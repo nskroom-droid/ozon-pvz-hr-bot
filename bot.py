@@ -195,7 +195,7 @@ async def menu_create_vacancy(message: Message, state: FSMContext):
         await message.answer(
             f"➕ <b>Создание вакансии</b>\n\n"
             f"📍 <b>{city}</b>\n\nВыберите ПВЗ:",
-            reply_markup=kb.pvz_kb(city, "vpvz", "back:vcities"),
+            reply_markup=kb.pvz_kb(city, "vpvz", "back:adminmenu", "◀️ Назад"),
             parse_mode="HTML",
         )
         return
@@ -292,6 +292,20 @@ async def admin_seekers_city(callback: CallbackQuery):
     await callback.answer()
 
 
+@router.callback_query(F.data == "back:adminmenu")
+async def back_admin_menu(callback: CallbackQuery, state: FSMContext):
+    await state.clear()
+    await callback.message.edit_text(
+        "💼 <b>Меню работодателя</b>\n\nВыберите действие:",
+        parse_mode="HTML",
+    )
+    await callback.message.answer(
+        "Главное меню:",
+        reply_markup=kb.main_menu("admin"),
+    )
+    await callback.answer()
+
+
 @router.callback_query(F.data == "back:scities")
 async def admin_back_scities(callback: CallbackQuery):
     cities = get_seeker_cities()
@@ -322,6 +336,7 @@ async def menu_add_pvz(message: Message, state: FSMContext):
             f"📍 <b>Добавление ПВЗ</b>\n\n"
             f"Город: <b>{city}</b>\n\n"
             f"Введите улицу и дом (например: <i>ул. Ленина, 50</i>):",
+            reply_markup=kb.back_kb("back:adminmenu", "◀️ Назад"),
             parse_mode="HTML",
         )
         return
