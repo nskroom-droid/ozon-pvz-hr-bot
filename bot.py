@@ -24,8 +24,7 @@ from database import (
     add_pvz, close_vacancy, count_applications, count_pvz, count_pvz_seekers,
     count_vacancies, create_application, create_pvz_seeker, create_vacancy,
     get_active_vacancies, get_application, get_applications, get_cities,
-    get_vacancies_by_city, get_vacancies_by_district,
-    get_pvz_by_district,
+    get_vacancies_by_city,
     get_pvz, get_pvz_seeker, get_pvz_seekers, get_pvz_seekers_by_city,
     get_vacancy_owner,
     get_seeker_cities, get_user, get_user_applications,
@@ -48,9 +47,7 @@ router = Router()
 
 class VacancyForm(StatesGroup):
     city = State()
-    district = State()
     pvz = State()
-    manual_address = State()
     title = State()
     salary_from = State()
     salary_to = State()
@@ -99,55 +96,6 @@ def role_of(uid: int) -> str:
 
 def valid_phone(text: str) -> bool:
     return len("".join(ch for ch in text if ch.isdigit())) >= 10
-
-
-def normalize_phone(text: str):
-    """Приводит номер к виду +7XXXXXXXXXX. Возвращает None, если номер неверный."""
-    digits = "".join(ch for ch in text if ch.isdigit())
-    if not digits:
-        return None
-
-    # 8XXXXXXXXXX → 7XXXXXXXXXX
-    if len(digits) == 11 and digits[0] in ("7", "8"):
-        digits = "7" + digits[1:]
-    # 10 цифр без кода страны → 7XXXXXXXXXX
-    elif len(digits) == 10:
-        digits = "7" + digits
-    else:
-        return None
-
-    return f"+{digits}"
-
-
-def parse_birth_date(text: str):
-    """Проверяет дату рождения. Возвращает (дата, ошибка)."""
-    import re
-    from datetime import date
-
-    value = text.strip().replace("/", ".").replace("-", ".").replace(",", ".")
-    if not re.fullmatch(r"\d{1,2}\.\d{1,2}\.\d{4}", value):
-        return None, (
-            "Дата должна быть в формате ДД.ММ.ГГГГ, только цифры и точки.\n"
-            "Например: 15.03.1995"
-        )
-
-    day, month, year = (int(p) for p in value.split("."))
-    try:
-        born = date(year, month, day)
-    except ValueError:
-        return None, "Такой даты не существует. Проверьте день и месяц."
-
-    today = date.today()
-    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
-
-    if born > today:
-        return None, "Дата рождения не может быть в будущем."
-    if age < 14:
-        return None, "Возраст должен быть не меньше 14 лет."
-    if age > 80:
-        return None, "Проверьте год рождения — возраст больше 80 лет."
-
-    return born.strftime("%d.%m.%Y"), None
 
 
 async def notify_group(bot: Bot, text: str):
@@ -244,11 +192,11 @@ async def menu_create_vacancy(message: Message, state: FSMContext):
     if len(cities) == 1:
         city = cities[0]
         await state.update_data(city=city)
-        await state.set_state(VacancyForm.district)
+        await state.set_state(VacancyForm.pvz)
         await message.answer(
             f"➕ <b>Создание вакансии</b>\n\n"
-            f"📍 <b>{city}</b>\n\nВыберите район:",
-            reply_markup=kb.districts_kb("vdist", "back:adminmenu", city),
+            f"📍 <b>{city}</b>\n\nВыберите ПВЗ:",
+            reply_markup=kb.pvz_kb(city, "vpvz", "back:adminmenu", "◀️ Назад"),
             parse_mode="HTML",
         )
         return
@@ -332,43 +280,16 @@ async def admin_seekers_city(callback: CallbackQuery):
         await callback.answer()
         return
 
-    await callback.message.edit_text(
-        f"📍 <b>{city}</b>\n"
-        f"🏪 Анкет: <b>{len(seekers)}</b>\n\n"
-        f"Выберите район:",
-        reply_markup=kb.districts_kb("sdist", "back:scities", city),
-        parse_mode="HTML",
-    )
-    await callback.answer()
-
-
-@router.callback_query(F.data.startswith("sdist:"))
-async def admin_seekers_district(callback: CallbackQuery):
-    district = callback.data.split(":", 1)[1]
-    seekers = [s for s in get_pvz_seekers_by_city("Екатеринбург")
-               if s.get("district") == district]
-
-    if not seekers:
-        await callback.message.edit_text(
-            f"🏙 <b>{district}</b>\n\n😔 Анкет в этом районе пока нет.",
-            reply_markup=kb.back_kb("back:scities", "◀️ Назад"),
-            parse_mode="HTML",
-        )
-        await callback.answer()
-        return
-
-    await callback.message.edit_text(
-        f"🏙 <b>{district}</b>\n"
-        f"🏪 Анкет: <b>{len(seekers)}</b>",
-        reply_markup=kb.back_kb("back:scities", "◀️ Назад"),
-        parse_mode="HTML",
-    )
+    lines = [f"📍 <b>{city}</b>", f"🏪 Анкет: <b>{len(seekers)}</b>", ""]
     for i, s in enumerate(seekers[:20], 1):
-        await callback.message.answer(
-            texts.pvz_seeker_card(s),
-            reply_markup=kb.seeker_status_kb(s["id"]),
-            parse_mode="HTML",
-        )
+        lines.append(texts.seeker_list_item(s, i))
+        lines.append("")
+
+    await callback.message.edit_text(
+        "\n".join(lines).strip(),
+        reply_markup=kb.back_kb("back:scities", "◀️ Другой город"),
+        parse_mode="HTML",
+    )
     await callback.answer()
 
 
@@ -576,76 +497,10 @@ async def cb_noop(callback: CallbackQuery):
 async def vac_city(callback: CallbackQuery, state: FSMContext):
     city = callback.data.split(":", 1)[1]
     await state.update_data(city=city)
-    await state.set_state(VacancyForm.district)
-    await callback.message.edit_text(
-        f"📍 <b>{city}</b>\n\nВыберите район:",
-        reply_markup=kb.districts_kb("vdist", "back:vcities", city),
-        parse_mode="HTML",
-    )
-    await callback.answer()
-
-
-@router.callback_query(VacancyForm.district, F.data.startswith("vdist:"))
-async def vac_district(callback: CallbackQuery, state: FSMContext):
-    district = callback.data.split(":", 1)[1]
-    data = await state.get_data()
-    city = data.get("city") or (get_cities()[0] if get_cities() else "Екатеринбург")
-    await state.update_data(district=district, city=city)
     await state.set_state(VacancyForm.pvz)
-
-    pvz_list = get_pvz_by_district(city, district)
-    if not pvz_list:
-        # ПВЗ в районе нет — работодатель вводит адрес вручную
-        await state.set_state(VacancyForm.manual_address)
-        await callback.message.edit_text(
-            f"🏙 <b>{district}</b>\n\n"
-            f"В этом районе пока нет ПВЗ в базе.\n\n"
-            f"Введите адрес ПВЗ вручную:\n"
-            f"<i>Например: ул. Ленина, 24</i>",
-            reply_markup=kb.back_kb("back:vdistricts", "◀️ Назад"),
-            parse_mode="HTML",
-        )
-        await callback.answer()
-        return
-
     await callback.message.edit_text(
-        f"🏙 <b>{district}</b>\n\nВыберите ПВЗ:",
-        reply_markup=kb.district_pvz_kb(city, district, "vpvz", "back:vdistricts"),
-        parse_mode="HTML",
-    )
-    await callback.answer()
-
-
-@router.message(VacancyForm.manual_address)
-async def vac_manual_address(message: Message, state: FSMContext):
-    address = (message.text or "").strip()
-    if not 5 <= len(address) <= 200:
-        await message.answer("❌ Адрес от 5 до 200 символов. Попробуйте ещё:")
-        return
-
-    data = await state.get_data()
-    city = data.get("city") or "Екатеринбург"
-    district = data.get("district") or ""
-
-    pvz_id = add_pvz(city, address, district=district)
-    await state.update_data(pvz_id=pvz_id)
-    await state.set_state(VacancyForm.title)
-    await message.answer(
-        f"📍 ПВЗ: <b>{address}</b>, {city}\n"
-        f"🏙 {district}\n\n"
-        f"Введите название вакансии:\n<i>Например: Оператор ПВЗ</i>",
-        parse_mode="HTML",
-    )
-
-
-@router.callback_query(VacancyForm.pvz, F.data == "back:vdistricts")
-async def vac_back_districts(callback: CallbackQuery, state: FSMContext):
-    data = await state.get_data()
-    city = data.get("city") or (get_cities()[0] if get_cities() else "Екатеринбург")
-    await state.set_state(VacancyForm.district)
-    await callback.message.edit_text(
-        f"📍 <b>{city}</b>\n\nВыберите район:",
-        reply_markup=kb.districts_kb("vdist", "back:vcities", city),
+        f"📍 <b>{city}</b>\n\nВыберите ПВЗ:",
+        reply_markup=kb.pvz_kb(city, "vpvz", "back:vcities"),
         parse_mode="HTML",
     )
     await callback.answer()
@@ -856,12 +711,12 @@ async def job_city(callback: CallbackQuery):
         await callback.answer()
         return
 
-    # Заголовок + выбор района
+    # Заголовок
     await callback.message.edit_text(
         f"📍 <b>{city}</b>\n"
         f"💼 Активных вакансий: <b>{len(vacancies)}</b>\n\n"
-        f"Выберите район:",
-        reply_markup=kb.districts_kb("jdist", "back:jcities", city),
+        f"Нажмите на вакансию, чтобы открыть её.",
+        reply_markup=kb.back_kb("back:jcities", "◀️ Назад"),
         parse_mode="HTML",
     )
 
@@ -873,36 +728,6 @@ async def job_city(callback: CallbackQuery):
             parse_mode="HTML",
         )
 
-    await callback.answer()
-
-
-@router.callback_query(F.data.startswith("jdist:"))
-async def job_district(callback: CallbackQuery):
-    district = callback.data.split(":", 1)[1]
-    vacancies = get_vacancies_by_district("Екатеринбург", district)
-
-    if not vacancies:
-        await callback.message.edit_text(
-            f"🏙 <b>{district}</b>\n\n"
-            f"😔 В этом районе активных вакансий пока нет.",
-            reply_markup=kb.back_kb("back:jcities", "◀️ Назад"),
-            parse_mode="HTML",
-        )
-        await callback.answer()
-        return
-
-    await callback.message.edit_text(
-        f"🏙 <b>{district}</b>\n"
-        f"💼 Активных вакансий: <b>{len(vacancies)}</b>",
-        reply_markup=kb.back_kb("back:jcities", "◀️ Назад"),
-        parse_mode="HTML",
-    )
-    for i, v in enumerate(vacancies[:20], 1):
-        await callback.message.answer(
-            texts.vacancy_list_item(v, i),
-            reply_markup=kb.vacancy_open_kb(v["id"]),
-            parse_mode="HTML",
-        )
     await callback.answer()
 
 
@@ -1078,47 +903,23 @@ async def seeker_name(message: Message, state: FSMContext):
 
 @router.message(SeekerForm.phone)
 async def seeker_phone(message: Message, state: FSMContext):
-    raw = (message.text or "").strip()
-    phone = normalize_phone(raw)
-    if not phone:
-        await message.answer(
-            "❌ Не похоже на номер.\n\n"
-            "Введите 10 цифр без восьмёрки, например: <i>9991112233</i>",
-            parse_mode="HTML",
-        )
+    phone = (message.text or "").strip()
+    if not valid_phone(phone):
+        await message.answer("❌ Номер слишком короткий. Введите телефон ещё раз:")
         return
     await state.update_data(phone=phone)
     await state.set_state(SeekerForm.birth_date)
-    await message.answer(
-        f"✅ Номер: <b>{phone}</b>\n\n"
-        f"Шаг 3 из 10. 🎂 Дата рождения (например: 15.03.1995):",
-        parse_mode="HTML",
-    )
+    await message.answer("Шаг 3 из 10. 🎂 Дата рождения (например: 15.03.1995):")
 
 
 @router.message(SeekerForm.birth_date)
 async def seeker_birth_date(message: Message, state: FSMContext):
     value = (message.text or "").strip()
-    parsed, error = parse_birth_date(value)
-    if error:
-        await message.answer(f"❌ {error}")
+    if len(value) < 6:
+        await message.answer("❌ Введите дату, например 15.03.1995:")
         return
-    await state.update_data(birth_date=parsed)
+    await state.update_data(birth_date=value)
     await state.set_state(SeekerForm.city)
-
-    # Город один — подставляем автоматически
-    cities = get_cities()
-    if len(cities) == 1:
-        await state.update_data(city=cities[0])
-        await state.set_state(SeekerForm.experience)
-        await message.answer(
-            f"🏙 Город: <b>{cities[0]}</b>\n\n"
-            f"Шаг 5 из 10. 💼 Есть опыт работы в ПВЗ / на складе / в торговле?",
-            reply_markup=kb.experience_kb(),
-            parse_mode="HTML",
-        )
-        return
-
     await message.answer("Шаг 4 из 10. 🏙 В каком городе ищете работу в ПВЗ?")
 
 
