@@ -328,16 +328,28 @@ async def finish_vacancy(message: Message, state: FSMContext):
     data = await state.get_data()
     await state.clear()
 
-    vid = create_vacancy(
-        pvz_id=data['pvz_id'],
-        title=data['title'],
-        salary_from=data.get('salary_from'),
-        salary_to=data.get('salary_to'),
-        schedule=data.get('schedule'),
-        description=data.get('description'),
-        contact_name=data.get('contact_name'),
-        contact_phone=data.get('contact_phone'),
-    )
+    try:
+        vid = create_vacancy(
+            pvz_id=data['pvz_id'],
+            title=data['title'],
+            salary_from=data.get('salary_from'),
+            salary_to=data.get('salary_to'),
+            schedule=data.get('schedule'),
+            description=data.get('description'),
+            contact_name=data.get('contact_name'),
+            contact_phone=data.get('contact_phone'),
+        )
+    except Exception as e:
+        logger.exception("Ошибка создания вакансии")
+        await message.answer(
+            f"❌ Не удалось сохранить вакансию.\n\n"
+            f"Причина: <code>{type(e).__name__}: {e}</code>\n\n"
+            f"Попробуйте ещё раз через «➕ Создать вакансию».",
+            reply_markup=main_menu('admin'),
+            parse_mode="HTML"
+        )
+        return
+
     pvz = get_pvz_by_id(data['pvz_id'])
 
     sal = "не указана"
@@ -795,16 +807,25 @@ async def finish_seeker(message: Message, state: FSMContext, user, comment):
     data = await state.get_data()
     await state.clear()
 
-    sid = create_job_seeker(
-        user_id=user.id,
-        name=data['name'],
-        phone=data['phone'],
-        birth_date=data.get('birth_date'),
-        official=data.get('official'),
-        term=data.get('term'),
-        city=data.get('city'),
-        comment=comment,
-    )
+    try:
+        sid = create_job_seeker(
+            user_id=user.id,
+            name=data['name'],
+            phone=data['phone'],
+            birth_date=data.get('birth_date'),
+            official=data.get('official'),
+            term=data.get('term'),
+            city=data.get('city'),
+            comment=comment,
+        )
+    except Exception as e:
+        logger.exception("Ошибка сохранения анкеты")
+        await message.answer(
+            f"❌ Не удалось сохранить анкету.\n\n"
+            f"Причина: <code>{type(e).__name__}: {e}</code>",
+            parse_mode="HTML"
+        )
+        return
 
     off = {"yes": "✅ Да", "no": "❌ Нет", "any": "🤷 Не важно"}.get(data.get('official'), "—")
     term = {"day": "1 день", "two": "2 дня", "long": "Постоянно"}.get(data.get('term'), "—")
