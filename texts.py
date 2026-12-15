@@ -23,6 +23,29 @@ def salary_range(salary_from, salary_to) -> str:
     return "не указана"
 
 
+def created_at(value: str) -> str:
+    """Дата создания из SQLite (UTC) → ДД.ММ.ГГГГ ЧЧ:ММ."""
+    if not value:
+        return "—"
+    try:
+        date_part, time_part = value.split(" ")[0], value.split(" ")[1][:5]
+        y, m, d = date_part.split("-")
+        return f"{d}.{m}.{y} {time_part}"
+    except Exception:
+        return value[:16]
+
+
+def vacancy_list_item(v: dict, index: int) -> str:
+    """Строка списка вакансий города."""
+    return (
+        f"{index}. <b>{v['title']}</b>\n"
+        f"   📍 {v['address']}\n"
+        f"   💰 {salary_range(v.get('salary_from'), v.get('salary_to'))} · "
+        f"🕐 {v.get('schedule') or '—'}\n"
+        f"   🗓 {created_at(v.get('created_at'))}"
+    )
+
+
 def vacancy_card(v: dict) -> str:
     """Карточка вакансии для соискателя."""
     lines = [
@@ -31,6 +54,7 @@ def vacancy_card(v: dict) -> str:
         f"📍 {v['address']}, {v['city']}",
         f"💰 {salary_range(v.get('salary_from'), v.get('salary_to'))}",
         f"🕐 {v.get('schedule') or '—'}",
+        f"🗓 Опубликована: {created_at(v.get('created_at'))}",
     ]
     if v.get("contact_name") or v.get("contact_phone"):
         lines.append(f"👤 {v.get('contact_name') or '—'} · {v.get('contact_phone') or '—'}")
