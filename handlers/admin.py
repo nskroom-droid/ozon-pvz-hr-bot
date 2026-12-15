@@ -125,6 +125,18 @@ async def admin_city_selected(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
 
 
+
+
+@router.callback_query(F.data == "back_to_cities", VacancyStates.select_pvz)
+async def back_to_cities(callback: CallbackQuery, state: FSMContext):
+    """Возврат к выбору города."""
+    await state.set_state(VacancyStates.select_city)
+    await callback.message.edit_text(
+        "📍 Выберите город ПВЗ:",
+        reply_markup=city_selection_keyboard()
+    )
+    await callback.answer()
+
 @router.callback_query(F.data.startswith("pvz_"), VacancyStates.select_pvz)
 async def admin_pvz_selected(callback: CallbackQuery, state: FSMContext):
     """ПВЗ выбран — запросить название вакансии."""
