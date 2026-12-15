@@ -301,9 +301,14 @@ def get_application(aid: int):
 
 
 def get_user_applications(user_id: int):
+    """Отклики соискателя с полными данными вакансии и работодателя."""
     with db() as conn:
         return _rows(conn.execute(
-            "SELECT a.*, v.title, p.city, p.address FROM applications a "
+            "SELECT a.*, v.title, v.salary_from, v.salary_to, v.schedule, "
+            "       v.description, v.contact_name, v.contact_phone, v.is_active, "
+            "       v.created_at AS vac_created, "
+            "       p.city, p.address "
+            "FROM applications a "
             "JOIN vacancies v ON a.vacancy_id = v.id "
             "JOIN pvz_points p ON v.pvz_id = p.id "
             "WHERE a.user_id = ? ORDER BY a.created_at DESC", (user_id,)
