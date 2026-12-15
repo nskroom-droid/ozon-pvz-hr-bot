@@ -78,7 +78,26 @@ def init_db():
             created_at TEXT DEFAULT (datetime('now'))
         );
 
+        CREATE TABLE IF NOT EXISTS pvz_seekers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            birth_date TEXT,
+            city TEXT,
+            experience TEXT,
+            citizenship TEXT,
+            shifts TEXT,
+            salary_want INTEGER,
+            official TEXT,
+            term TEXT,
+            comment TEXT,
+            status TEXT DEFAULT 'new',
+            created_at TEXT DEFAULT (datetime('now'))
+        );
+
         CREATE INDEX IF NOT EXISTS idx_vac_pvz ON vacancies(pvz_id);
+        CREATE INDEX IF NOT EXISTS idx_pvzseeker_user ON pvz_seekers(user_id);
         CREATE INDEX IF NOT EXISTS idx_seeker_user ON job_seekers(user_id);
         CREATE INDEX IF NOT EXISTS idx_app_vac ON applications(vacancy_id);
         CREATE INDEX IF NOT EXISTS idx_pvz_city ON pvz_points(city);
@@ -361,5 +380,56 @@ def count_job_seekers():
 def update_seeker_status(sid, status):
     conn = get_connection()
     conn.execute("UPDATE job_seekers SET status = ? WHERE id = ?", (status, sid))
+    conn.commit()
+    conn.close()
+
+
+# === Анкеты «Ищу работу в ПВЗ» ===
+
+def create_pvz_seeker(user_id, name, phone, birth_date=None, city=None,
+                      experience=None, citizenship=None, shifts=None,
+                      salary_want=None, official=None, term=None, comment=None):
+    conn = get_connection()
+    cur = conn.execute(
+        "INSERT INTO pvz_seekers (user_id, name, phone, birth_date, city, experience, "
+        "citizenship, shifts, salary_want, official, term, comment) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (user_id, name, phone, birth_date, city, experience, citizenship,
+         shifts, salary_want, official, term, comment)
+    )
+    conn.commit()
+    sid = cur.lastrowid
+    conn.close()
+    return sid
+
+
+def get_pvz_seekers(limit=50):
+    conn = get_connection()
+    rows = conn.execute(
+        "SELECT * FROM pvz_seekers ORDER BY created_at DESC LIMIT ?", (limit,)
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def get_user_pvz_seekers(user_id):
+    conn = get_connection()
+    rows = conn.execute(
+        "SELECT * FROM pvz_seekers WHERE user_id = ? ORDER BY created_at DESC", (user_id,)
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def count_pvz_seekers():
+    conn = get_connection()
+    n = conn.execute("SELECT COUNT(*) c FROM pvz_seekers").fetchone()['c']
+    conn.close()
+    return n
+
+
+def update_pvz_seeker_status(sid, status):
+    conn = get_connection()
+    conn.execute("UPDATE pvz_seekers SET status = ? WHERE id = ?", (status, sid))
     conn.commit()
     conn.close()
