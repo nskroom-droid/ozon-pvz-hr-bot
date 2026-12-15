@@ -109,8 +109,29 @@ def seeker_list_item(s: dict, index: int) -> str:
 
 
 def application_card(a: dict) -> str:
-    name = a.get("first_name") or a.get("username") or "Аноним"
-    return (
-        f"{STATUS.get(a['status'], '🆕')} <b>{name}</b>\n"
-        f"💬 {a.get('cover_letter') or '—'}"
-    )
+    """Полная карточка отклика: анкета соискателя + сопроводительное письмо."""
+    tg_name = a.get("first_name") or a.get("username") or "Аноним"
+    username = f" (@{a['username']})" if a.get("username") else ""
+    name = a.get("s_name") or tg_name
+    salary = f"{a['s_salary']} ₽" if a.get("s_salary") else "—"
+
+    lines = [
+        f"{STATUS.get(a['status'], '🆕')} <b>{name}</b>",
+        f"✈️ Telegram: {tg_name}{username}",
+        f"📱 {a.get('s_phone') or '—'}",
+        f"🎂 {a.get('s_birth') or '—'}",
+        f"🏙 {a.get('s_city') or '—'}",
+        f"💼 Опыт: {EXPERIENCE.get(a.get('s_exp'), '—')}",
+        f"🪪 Гражданство: {CITIZENSHIP.get(a.get('s_cit'), '—')}",
+        f"🕐 Смены: {SHIFTS.get(a.get('s_shifts'), '—')}",
+        f"💰 Зарплата: {salary}",
+        f"📋 Официально: {OFFICIAL.get(a.get('s_official'), '—')}",
+        f"📅 Срок: {TERM.get(a.get('s_term'), '—')}",
+        f"💬 О себе: {a.get('s_comment') or '—'}",
+        "",
+        f"✍️ <b>Сопроводительное:</b> {a.get('cover_letter') or '—'}",
+        f"🗓 {created_at(a.get('created_at'))}",
+    ]
+    if not a.get("s_name"):
+        lines.insert(1, "⚠️ Анкета не заполнена")
+    return "\n".join(lines)
