@@ -117,12 +117,13 @@ def confirm_delete_kb(sid: int) -> InlineKeyboardMarkup:
     ])
 
 
-def pvz_kb(city: str, prefix: str, back: str) -> InlineKeyboardMarkup:
+def pvz_kb(city: str, prefix: str, back: str,
+           back_text: str = "◀️ Сменить город") -> InlineKeyboardMarkup:
     rows = [
         [InlineKeyboardButton(text=f"📍 {p['address']}", callback_data=f"{prefix}:{p['id']}")]
         for p in get_pvz_by_city(city)
     ]
-    rows.append([InlineKeyboardButton(text="◀️ Сменить город", callback_data=back)])
+    rows.append([InlineKeyboardButton(text=back_text, callback_data=back)])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
