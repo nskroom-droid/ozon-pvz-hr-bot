@@ -134,3 +134,14 @@ def term_kb():
         [InlineKeyboardButton(text="📅 На 2 дня (замена)", callback_data="term_two")],
         [InlineKeyboardButton(text="📆 Постоянно", callback_data="term_long")],
     ])
+
+
+def seeker_status_kb(sid):
+    """Статус анкеты соискателя (для админа)."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="✅ Принять", callback_data=f"sk_accepted_{sid}"),
+            InlineKeyboardButton(text="❌ Отклонить", callback_data=f"sk_rejected_{sid}"),
+        ],
+        [InlineKeyboardButton(text="👁 Рассмотрена", callback_data=f"sk_reviewed_{sid}")],
+    ])
