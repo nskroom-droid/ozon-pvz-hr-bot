@@ -182,9 +182,24 @@ async def menu_create_vacancy(message: Message, state: FSMContext):
     if not is_admin(message.from_user.id):
         await message.answer("⛔ Только для работодателей.")
         return
-    if not get_cities():
+    cities = get_cities()
+    if not cities:
         await message.answer("😔 Сначала добавьте ПВЗ через «📍 Добавить ПВЗ».")
         return
+
+    # Город один — сразу переходим к выбору ПВЗ
+    if len(cities) == 1:
+        city = cities[0]
+        await state.update_data(city=city)
+        await state.set_state(VacancyForm.pvz)
+        await message.answer(
+            f"➕ <b>Создание вакансии</b>\n\n"
+            f"📍 <b>{city}</b>\n\nВыберите ПВЗ:",
+            reply_markup=kb.pvz_kb(city, "vpvz", "back:vcities"),
+            parse_mode="HTML",
+        )
+        return
+
     await state.set_state(VacancyForm.city)
     await message.answer(
         "➕ <b>Создание вакансии</b>\n\n📍 Выберите город:",
@@ -296,6 +311,21 @@ async def menu_add_pvz(message: Message, state: FSMContext):
     if not is_admin(message.from_user.id):
         await message.answer("⛔ Только для работодателей.")
         return
+    cities = get_cities()
+
+    # Город один — сразу спрашиваем улицу
+    if len(cities) == 1:
+        city = cities[0]
+        await state.update_data(city=city)
+        await state.set_state(PvzForm.address)
+        await message.answer(
+            f"📍 <b>Добавление ПВЗ</b>\n\n"
+            f"Город: <b>{city}</b>\n\n"
+            f"Введите улицу и дом (например: <i>ул. Ленина, 50</i>):",
+            parse_mode="HTML",
+        )
+        return
+
     await state.set_state(PvzForm.city)
     await message.answer("📍 Введите город:")
 
