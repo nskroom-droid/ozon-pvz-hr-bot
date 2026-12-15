@@ -3,7 +3,10 @@ from aiogram.types import (
     InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup,
 )
 
-from database import get_cities, get_pvz_by_city, get_vacancies_by_city, get_vacancies_by_pvz
+from database import (
+    get_cities, get_pvz_by_city, get_seeker_cities, get_vacancies_by_city,
+    get_vacancies_by_pvz,
+)
 
 
 # ==================== ГЛАВНОЕ МЕНЮ ====================
@@ -78,6 +81,40 @@ def cities_kb(prefix: str) -> InlineKeyboardMarkup:
     if row:
         rows.append(row)
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def seeker_cities_kb() -> InlineKeyboardMarkup:
+    """Города, в которых есть анкеты соискателей."""
+    cities = get_seeker_cities()
+    rows, row = [], []
+    for city in cities:
+        row.append(InlineKeyboardButton(text=city, callback_data=f"scity:{city}"))
+        if len(row) == 2:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def my_seekers_kb(seekers: list) -> InlineKeyboardMarkup:
+    """Кнопки удаления для своих анкет."""
+    rows = []
+    for s in seekers:
+        date = s["created_at"][:10]
+        rows.append([InlineKeyboardButton(
+            text=f"🗑 {s['name']} · {date}", callback_data=f"delask:{s['id']}"
+        )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def confirm_delete_kb(sid: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="🗑 Да, удалить", callback_data=f"delyes:{sid}"),
+            InlineKeyboardButton(text="◀️ Отмена", callback_data="delno"),
+        ],
+    ])
 
 
 def pvz_kb(city: str, prefix: str, back: str) -> InlineKeyboardMarkup:
