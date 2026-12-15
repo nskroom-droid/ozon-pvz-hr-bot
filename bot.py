@@ -708,16 +708,23 @@ async def job_city(callback: CallbackQuery):
         await callback.answer()
         return
 
-    lines = [f"📍 <b>{city}</b>", f"💼 Активных вакансий: <b>{len(vacancies)}</b>", ""]
-    for i, v in enumerate(vacancies[:20], 1):
-        lines.append(texts.vacancy_list_item(v, i))
-        lines.append("")
-
+    # Заголовок
     await callback.message.edit_text(
-        "\n".join(lines).strip(),
-        reply_markup=kb.city_vacancies_kb(city),
+        f"📍 <b>{city}</b>\n"
+        f"💼 Активных вакансий: <b>{len(vacancies)}</b>\n\n"
+        f"Нажмите на вакансию, чтобы открыть её.",
+        reply_markup=kb.back_kb("back:jcities", "◀️ Назад"),
         parse_mode="HTML",
     )
+
+    # Каждая вакансия — отдельным сообщением
+    for i, v in enumerate(vacancies[:20], 1):
+        await callback.message.answer(
+            texts.vacancy_list_item(v, i),
+            reply_markup=kb.vacancy_open_kb(v["id"]),
+            parse_mode="HTML",
+        )
+
     await callback.answer()
 
 
