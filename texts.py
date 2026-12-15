@@ -1,0 +1,77 @@
+"""Формирование текстов сообщений."""
+
+EXPERIENCE = {"yes": "✅ Есть", "no": "❌ Нет"}
+CITIZENSHIP = {"rf": "🇷🇺 РФ", "other": "🌍 Другое"}
+SHIFTS = {"day": "☀️ Дневные", "night": "🌙 Ночные", "any": "🔄 Любые"}
+OFFICIAL = {"yes": "✅ Да", "no": "❌ Нет", "any": "🤷 Не важно"}
+TERM = {"day": "1 день", "two": "2 дня", "long": "Постоянно"}
+STATUS = {
+    "new": "🆕 Новый",
+    "reviewed": "👁 Рассмотрен",
+    "accepted": "✅ Принят",
+    "rejected": "❌ Отклонён",
+}
+
+
+def salary_range(salary_from, salary_to) -> str:
+    if salary_from and salary_to:
+        return f"{salary_from}–{salary_to} ₽"
+    if salary_from:
+        return f"от {salary_from} ₽"
+    if salary_to:
+        return f"до {salary_to} ₽"
+    return "не указана"
+
+
+def vacancy_card(v: dict) -> str:
+    """Карточка вакансии для соискателя."""
+    lines = [
+        f"💼 <b>{v['title']}</b>",
+        "",
+        f"📍 {v['address']}, {v['city']}",
+        f"💰 {salary_range(v.get('salary_from'), v.get('salary_to'))}",
+        f"🕐 {v.get('schedule') or '—'}",
+    ]
+    if v.get("contact_name") or v.get("contact_phone"):
+        lines.append(f"👤 {v.get('contact_name') or '—'} · {v.get('contact_phone') or '—'}")
+    if v.get("description"):
+        lines += ["", v["description"]]
+    return "\n".join(lines)
+
+
+def vacancy_created(v: dict, pvz: dict, vid: int) -> str:
+    return (
+        f"✅ <b>Вакансия создана!</b>\n\n"
+        f"💼 {v['title']}\n"
+        f"📍 {pvz['address']}, {pvz['city']}\n"
+        f"💰 {salary_range(v.get('salary_from'), v.get('salary_to'))}\n"
+        f"🕐 {v.get('schedule') or 'не указан'}\n"
+        f"👤 {v.get('contact_name') or '—'} · {v.get('contact_phone') or '—'}\n\n"
+        f"ID: {vid}"
+    )
+
+
+def pvz_seeker_card(s: dict) -> str:
+    """Карточка анкеты «Ищу работу в ПВЗ»."""
+    salary = f"{s['salary_want']} ₽" if s.get("salary_want") else "—"
+    return (
+        f"👤 {s['name']}\n"
+        f"📱 {s['phone']}\n"
+        f"🎂 {s.get('birth_date') or '—'}\n"
+        f"🏙 {s.get('city') or '—'}\n"
+        f"💼 Опыт: {EXPERIENCE.get(s.get('experience'), '—')}\n"
+        f"🪪 Гражданство: {CITIZENSHIP.get(s.get('citizenship'), '—')}\n"
+        f"🕐 Смены: {SHIFTS.get(s.get('shifts'), '—')}\n"
+        f"💰 Зарплата: {salary}\n"
+        f"📋 Официально: {OFFICIAL.get(s.get('official'), '—')}\n"
+        f"📅 Срок: {TERM.get(s.get('term'), '—')}\n"
+        f"💬 {s.get('comment') or '—'}"
+    )
+
+
+def application_card(a: dict) -> str:
+    name = a.get("first_name") or a.get("username") or "Аноним"
+    return (
+        f"{STATUS.get(a['status'], '🆕')} <b>{name}</b>\n"
+        f"💬 {a.get('cover_letter') or '—'}"
+    )
