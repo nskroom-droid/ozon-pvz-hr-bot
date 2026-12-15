@@ -50,6 +50,7 @@ class VacancyForm(StatesGroup):
     city = State()
     district = State()
     pvz = State()
+    manual_address = State()
     title = State()
     salary_from = State()
     salary_to = State()
@@ -594,8 +595,13 @@ async def vac_district(callback: CallbackQuery, state: FSMContext):
 
     pvz_list = get_pvz_by_district(city, district)
     if not pvz_list:
+        # ПВЗ в районе нет — работодатель вводит адрес вручную
+        await state.set_state(VacancyForm.manual_address)
         await callback.message.edit_text(
-            f"🏙 <b>{district}</b>\n\n😔 В этом районе пока нет ПВЗ в базе.",
+            f"🏙 <b>{district}</b>\n\n"
+            f"В этом районе пока нет ПВЗ в базе.\n\n"
+            f"Введите адрес ПВЗ вручную:\n"
+            f"<i>Например: ул. Ленина, 24</i>",
             reply_markup=kb.back_kb("back:vdistricts", "◀️ Назад"),
             parse_mode="HTML",
         )
@@ -608,6 +614,28 @@ async def vac_district(callback: CallbackQuery, state: FSMContext):
         parse_mode="HTML",
     )
     await callback.answer()
+
+
+@router.message(VacancyForm.manual_address)
+async def vac_manual_address(message: Message, state: FSMContext):
+    address = (message.text or "").strip()
+    if not 5 <= len(address) <= 200:
+        await message.answer("❌ Адрес от 5 до 200 символов. Попробуйте ещё:")
+        return
+
+    data = await state.get_data()
+    city = data.get("city") or "Екатеринбург"
+    district = data.get("district") or ""
+
+    pvz_id = add_pvz(city, address, district=district)
+    await state.update_data(pvz_id=pvz_id)
+    await state.set_state(VacancyForm.title)
+    await message.answer(
+        f"📍 ПВЗ: <b>{address}</b>, {city}\n"
+        f"🏙 {district}\n\n"
+        f"Введите название вакансии:\n<i>Например: Оператор ПВЗ</i>",
+        parse_mode="HTML",
+    )
 
 
 @router.callback_query(VacancyForm.pvz, F.data == "back:vdistricts")
