@@ -275,11 +275,19 @@ def has_applied(vacancy_id: int, user_id: int) -> bool:
 
 
 def get_applications(vacancy_id: int):
+    """Отклики вакансии вместе с анкетой соискателя."""
     with db() as conn:
         return _rows(conn.execute(
-            "SELECT a.*, u.first_name, u.username FROM applications a "
+            "SELECT a.*, u.first_name, u.username, "
+            "       s.name AS s_name, s.phone AS s_phone, s.birth_date AS s_birth, "
+            "       s.city AS s_city, s.experience AS s_exp, s.citizenship AS s_cit, "
+            "       s.shifts AS s_shifts, s.salary_want AS s_salary, "
+            "       s.official AS s_official, s.term AS s_term, s.comment AS s_comment "
+            "FROM applications a "
             "LEFT JOIN users u ON a.user_id = u.telegram_id "
-            "WHERE a.vacancy_id = ? ORDER BY a.created_at DESC", (vacancy_id,)
+            "LEFT JOIN pvz_seekers s ON s.user_id = a.user_id "
+            "WHERE a.vacancy_id = ? "
+            "ORDER BY a.created_at DESC", (vacancy_id,)
         ))
 
 
