@@ -1,43 +1,56 @@
 #!/bin/bash
-# Скрипт автоматического деплоя Ozon PVZ HR Bot
-# Запуск: bash deploy.sh
+# Скрипт автоматического деплоя Ozon ПВЗ HR Bot
+# Использование: bash deploy.sh
 
 set -e
 
-echo "🚀 Начинаем деплой Ozon PVZ HR Bot..."
+echo "🚀 Установка Ozon ПВЗ HR Bot..."
 
-# Обновляем систему
-echo "📦 Обновляем систему..."
+# Обновление системы
+echo "📦 Обновление системы..."
 apt update && apt upgrade -y
 
-# Устанавливаем Python и зависимости
-echo "🐍 Устанавливаем Python..."
-apt install -y python3 python3-pip python3-venv git
+# Установка Python 3.12 из deadsnakes PPA (Ubuntu 26.04 имеет 3.14, который не поддерживается pydantic)
+echo "🐍 Установка Python 3.12..."
+apt install -y software-properties-common
+add-apt-repository -y ppa:deadsnakes/ppa
+apt update
+apt install -y python3.12 python3.12-venv python3.12-dev python3.12-distutils
 
-# Клонируем репозиторий
-echo "📥 Клонируем репозиторий..."
+# Установка git
+echo "📥 Установка git..."
+apt install -y git
+
+# Клонирование репозитория
+echo "📂 Клонирование репозитория..."
 cd /opt
-git clone https://github.com/nskroom-droid/ozon-pvz-hr-bot.git
-cd ozon-pvz-hr-bot
+if [ -d "ozon-pvz-hr-bot" ]; then
+    echo "Репозиторий уже существует, обновляем..."
+    cd ozon-pvz-hr-bot
+    git pull
+else
+    git clone https://github.com/nskroom-droid/ozon-pvz-hr-bot.git
+    cd ozon-pvz-hr-bot
+fi
 
-# Создаём виртуальное окружение
-echo "🔧 Создаём виртуальное окружение..."
-python3 -m venv venv
+# Создание виртуального окружения с Python 3.12
+echo "🔧 Создание виртуального окружения..."
+python3.12 -m venv venv
 source venv/bin/activate
 
-# Устанавливаем зависимости
-echo "📚 Устанавливаем зависимости..."
+# Установка зависимостей
+echo "📚 Установка зависимостей..."
 pip install --upgrade pip
 pip install -r requirements.txt
 
-# Создаём папку data
+# Создание папки data
 mkdir -p data
 
-# Создаём systemd сервис для автозапуска
-echo "⚙️ Настраиваем автозапуск..."
+# Создание systemd службы
+echo "⚙️ Настройка автозапуска..."
 cat > /etc/systemd/system/ozon-bot.service << 'EOF'
 [Unit]
-Description=Ozon PVZ HR Bot
+Description=Ozon ПВЗ HR Bot
 After=network.target
 
 [Service]
@@ -53,17 +66,17 @@ RestartSec=10
 WantedBy=multi-user.target
 EOF
 
-# Активируем сервис
+# Перезапуск службы
 systemctl daemon-reload
 systemctl enable ozon-bot
-systemctl start ozon-bot
+systemctl restart ozon-bot
 
 echo ""
-echo "✅ Деплой завершён!"
+echo "✅ Ozon ПВЗ HR Bot установлен!"
 echo ""
-echo "📊 Статус бота: systemctl status ozon-bot"
+echo "📊 Статус: systemctl status ozon-bot"
 echo "📋 Логи: journalctl -u ozon-bot -f"
 echo "🔄 Перезапуск: systemctl restart ozon-bot"
-echo "⏹️ Остановка: systemctl stop ozon-bot"
+echo "⏹ Остановка: systemctl stop ozon-bot"
 echo ""
-echo "🤖 Бот работает в фоне 24/7!"
+echo "💚 Бот работает 24/7!"
