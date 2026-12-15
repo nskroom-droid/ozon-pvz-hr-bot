@@ -15,7 +15,7 @@ BTN_CREATE_VACANCY = "➕ Создать вакансию"
 BTN_MY_VACANCIES = "📋 Мои вакансии"
 BTN_STATS = "📊 Статистика"
 BTN_ADD_PVZ = "📍 Добавить ПВЗ"
-BTN_PVZ_SEEKERS = "🏪 Анкеты ПВЗ"
+BTN_PVZ_SEEKERS = "🏪 Анкеты соискателей"
 
 BTN_FIND_JOB = "🔍 Найти работу"
 BTN_SEEKER_FORM = "Анкета ищу работу"
