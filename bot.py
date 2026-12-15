@@ -186,7 +186,7 @@ async def cb_noop(callback: CallbackQuery):
     await callback.answer()
 
 
-# ==================== АДМИН: СОЗДАНИЕ ВАКАНСИИ ====================
+# ==================== КНОПКИ ГЛАВНОГО МЕНЮ (первыми) ====================
 
 @router.message(F.text == "➕ Создать вакансию")
 async def btn_create_vacancy(message: Message, state: FSMContext):
@@ -200,6 +200,246 @@ async def btn_create_vacancy(message: Message, state: FSMContext):
     await state.set_state(Vac.city)
     await message.answer("➕ <b>Создание вакансии</b>\n\n📍 Выберите город:", 
                          reply_markup=cities_kb(), parse_mode="HTML")
+
+@router.message(F.text == "📋 Мои вакансии")
+async def btn_my_vacancies(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await message.answer("⛔ Только для работодателей.")
+        return
+    await state.clear()
+    vacs = get_all_active_vacancies()
+    if not vacs:
+        await message.answer("📋 Активных вакансий пока нет. Создайте через «➕ Создать вакансию».")
+        return
+
+    await message.answer(f"📋 <b>Ваши вакансии ({len(vacs)}):</b>", parse_mode="HTML")
+    for v in vacs[:20]:
+        sal = ""
+        if v['salary_from'] and v['salary_to']:
+            sal = f" · {v['salary_from']}–{v['salary_to']}₽"
+        elif v['salary_from']:
+            sal = f" · от {v['salary_from']}₽"
+        await message.answer(
+            f"💼 <b>{v['title']}</b>{sal}\n"
+            f"📍 {v['address']}, {v['city']}\n"
+            f"🕐 {v['schedule'] or '—'}",
+            reply_markup=admin_vacancy_kb(v['id']),
+            parse_mode="HTML"
+        )
+
+@router.message(F.text == "📊 Статистика")
+async def btn_stats(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await message.answer("⛔ Только для работодателей.")
+        return
+    await state.clear()
+    await message.answer(
+        f"📊 <b>Статистика</b>\n\n"
+        f"🏙 Городов: {len(get_all_cities())}\n"
+        f"📍 ПВЗ в базе: {count_pvz()}\n"
+        f"💼 Активных вакансий: {count_active_vacancies()}\n"
+        f"📄 Всего откликов: {count_applications()}\n"
+        f"📝 Анкет соискателей: {count_job_seekers()}\n"
+        f"🏪 Анкет «Ищу работу в ПВЗ»: {count_pvz_seekers()}",
+        parse_mode="HTML"
+    )
+
+
+# ==================== АДМИН: ДОБАВИТЬ ПВЗ ====================
+
+@router.message(F.text == "📍 Добавить ПВЗ")
+async def btn_add_pvz(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await message.answer("⛔ Только для работодателей.")
+        return
+    await state.clear()
+    await state.set_state(AddPvz.city)
+    await message.answer("📍 Введите город:")
+
+@router.message(F.text == "🔍 Найти работу")
+async def btn_find_job(message: Message, state: FSMContext):
+    await state.clear()
+    if not get_all_cities():
+        await message.answer("😔 Пока нет доступных вакансий.")
+        return
+    await message.answer("📍 Выберите город:", reply_markup=cities_kb("jcity"))
+
+@router.message(F.text == "📄 Мои отклики")
+async def btn_my_apps(message: Message, state: FSMContext):
+    await state.clear()
+    apps = get_user_applications(message.from_user.id)
+    if not apps:
+        await message.answer("📄 У вас пока нет откликов.")
+        return
+
+    st = {'new': '🆕 Новый', 'reviewed': '👁 Рассмотрен',
+          'accepted': '✅ Принят', 'rejected': '❌ Отклонён'}
+    text = "📄 <b>Ваши отклики:</b>\n\n"
+    for a in apps[:15]:
+        text += (
+            f"{st.get(a['status'], '🆕')} <b>{a['title']}</b>\n"
+            f"   📍 {a['address']}, {a['city']}\n\n"
+        )
+    await message.answer(text, parse_mode="HTML")
+
+@router.message(F.text == "👤 Мой профиль")
+async def btn_profile(message: Message, state: FSMContext):
+    await state.clear()
+    u = get_user(message.from_user.id)
+    if not u:
+        await message.answer("Профиль не найден. Нажмите /start")
+        return
+    await message.answer(
+        f"👤 <b>Ваш профиль</b>\n\n"
+        f"📛 Имя: {u['first_name'] or '—'}\n"
+        f"🆔 @{u['username'] or '—'}\n"
+        f"🏙 Город: {u['city'] or '—'}\n"
+        f"📱 Телефон: {u['phone'] or '—'}\n"
+        f"📅 Регистрация: {u['created_at']}",
+        parse_mode="HTML"
+    )
+
+
+
+# ==================== НАВИГАЦИЯ НАЗАД ====================
+
+@router.message(F.text == "📝 Оставить анкету")
+async def btn_seeker_form(message: Message, state: FSMContext):
+    await state.clear()
+    await state.set_state(Seeker.name)
+    await message.answer(
+        "📝 <b>Анкета соискателя</b>\n\n"
+        "Шаг 1 из 6. Введите ваше имя:",
+        parse_mode="HTML"
+    )
+
+@router.message(F.text == "📋 Мои анкеты")
+async def btn_my_seeker_forms(message: Message, state: FSMContext):
+    await state.clear()
+    items = get_user_job_seekers(message.from_user.id)
+    if not items:
+        await message.answer("📋 У вас пока нет анкет. Нажмите «📝 Оставить анкету».")
+        return
+
+    st = {'new': '🆕 Новая', 'reviewed': '👁 Рассмотрена',
+          'accepted': '✅ Принята', 'rejected': '❌ Отклонена'}
+    text = "📋 <b>Ваши анкеты:</b>\n\n"
+    for s in items[:10]:
+        text += (
+            f"{st.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
+            f"   📱 {s['phone']} · 🏙 {s['city'] or '—'}\n"
+            f"   📅 {s['created_at'][:16]}\n\n"
+        )
+    await message.answer(text, parse_mode="HTML")
+
+
+
+# ==================== АДМИН: АНКЕТЫ СОИСКАТЕЛЕЙ ====================
+
+@router.message(F.text == "📝 Анкеты соискателей")
+async def btn_admin_seekers(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await message.answer("⛔ Только для работодателей.")
+        return
+    await state.clear()
+    items = get_job_seekers(30)
+    if not items:
+        await message.answer("📝 Анкет пока нет.")
+        return
+
+    off_map = {"yes": "✅ Да", "no": "❌ Нет", "any": "🤷 Не важно"}
+    term_map = {"day": "1 день", "two": "2 дня", "long": "Постоянно"}
+    st = {'new': '🆕', 'reviewed': '👁', 'accepted': '✅', 'rejected': '❌'}
+
+    await message.answer(f"📝 <b>Анкеты соискателей ({len(items)}):</b>", parse_mode="HTML")
+    for s in items[:20]:
+        await message.answer(
+            f"{st.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
+            f"📱 {s['phone']}\n"
+            f"🎂 {s['birth_date'] or '—'}\n"
+            f"💼 Официально: {off_map.get(s['official'], '—')}\n"
+            f"📅 Срок: {term_map.get(s['term'], '—')}\n"
+            f"🏙 {s['city'] or '—'}\n"
+            f"💬 {s['comment'] or '—'}\n"
+            f"🕐 {s['created_at'][:16]}",
+            reply_markup=seeker_status_kb(s['id']),
+            parse_mode="HTML"
+        )
+
+@router.message(F.text == "Анкета ищу работу")
+async def btn_pvz_seeker(message: Message, state: FSMContext):
+    await state.clear()
+    await state.set_state(PvzSeeker.name)
+    await message.answer(
+        "📝 <b>Анкета ищу работу</b>\n\n"
+        "Шаг 1 из 10. Введите ваше имя:",
+        parse_mode="HTML"
+    )
+
+@router.message(F.text == "📋 Мои анкеты ПВЗ")
+async def btn_my_pvz_forms(message: Message, state: FSMContext):
+    await state.clear()
+    items = get_user_pvz_seekers(message.from_user.id)
+    if not items:
+        await message.answer("📋 У вас пока нет анкет ПВЗ. Нажмите «Анкета ищу работу».")
+        return
+
+    st = {'new': '🆕 Новая', 'reviewed': '👁 Рассмотрена',
+          'accepted': '✅ Принята', 'rejected': '❌ Отклонена'}
+    text = "📋 <b>Ваши анкеты ПВЗ:</b>\n\n"
+    for s in items[:10]:
+        text += (
+            f"{st.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
+            f"   📱 {s['phone']} · 🏙 {s['city'] or '—'}\n"
+            f"   📅 {s['created_at'][:16]}\n\n"
+        )
+    await message.answer(text, parse_mode="HTML")
+
+
+
+# ==================== АДМИН: АНКЕТЫ ПВЗ ====================
+
+@router.message(F.text == "🏪 Анкеты ПВЗ")
+async def btn_admin_pvz_seekers(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await message.answer("⛔ Только для работодателей.")
+        return
+    await state.clear()
+    items = get_pvz_seekers(30)
+    if not items:
+        await message.answer("🏪 Анкет ПВЗ пока нет.")
+        return
+
+    exp_map = {"yes": "✅ Есть", "no": "❌ Нет"}
+    cit_map = {"rf": "🇷🇺 РФ", "other": "🌍 Другое"}
+    sh_map = {"day": "☀️ Дневные", "night": "🌙 Ночные", "any": "🔄 Любые"}
+    off_map = {"yes": "✅ Да", "no": "❌ Нет", "any": "🤷 Не важно"}
+    term_map = {"day": "1 день", "two": "2 дня", "long": "Постоянно"}
+    st = {'new': '🆕', 'reviewed': '👁', 'accepted': '✅', 'rejected': '❌'}
+
+    await message.answer(f"🏪 <b>Анкеты «Ищу работу в ПВЗ» ({len(items)}):</b>", parse_mode="HTML")
+    for s in items[:20]:
+        sal = f"{s['salary_want']} ₽" if s['salary_want'] else "—"
+        await message.answer(
+            f"{st.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
+            f"📱 {s['phone']}\n"
+            f"🎂 {s['birth_date'] or '—'}\n"
+            f"🏙 {s['city'] or '—'}\n"
+            f"💼 Опыт: {exp_map.get(s['experience'], '—')}\n"
+            f"🪪 {cit_map.get(s['citizenship'], '—')}\n"
+            f"🕐 {sh_map.get(s['shifts'], '—')}\n"
+            f"💰 {sal}\n"
+            f"📋 Официально: {off_map.get(s['official'], '—')}\n"
+            f"📅 {term_map.get(s['term'], '—')}\n"
+            f"💬 {s['comment'] or '—'}\n"
+            f"🕐 {s['created_at'][:16]}",
+            reply_markup=pvz_seeker_status_kb(s['id']),
+            parse_mode="HTML"
+        )
+
+
+
+# ==================== АДМИН: СОЗДАНИЕ ВАКАНСИИ ====================
 
 
 @router.callback_query(Vac.city, F.data.startswith("city_"))
@@ -392,32 +632,6 @@ async def finish_vacancy(message: Message, state: FSMContext):
 
 # ==================== АДМИН: МОИ ВАКАНСИИ ====================
 
-@router.message(F.text == "📋 Мои вакансии")
-async def btn_my_vacancies(message: Message, state: FSMContext):
-    if not is_admin(message.from_user.id):
-        await message.answer("⛔ Только для работодателей.")
-        return
-    await state.clear()
-    vacs = get_all_active_vacancies()
-    if not vacs:
-        await message.answer("📋 Активных вакансий пока нет. Создайте через «➕ Создать вакансию».")
-        return
-
-    await message.answer(f"📋 <b>Ваши вакансии ({len(vacs)}):</b>", parse_mode="HTML")
-    for v in vacs[:20]:
-        sal = ""
-        if v['salary_from'] and v['salary_to']:
-            sal = f" · {v['salary_from']}–{v['salary_to']}₽"
-        elif v['salary_from']:
-            sal = f" · от {v['salary_from']}₽"
-        await message.answer(
-            f"💼 <b>{v['title']}</b>{sal}\n"
-            f"📍 {v['address']}, {v['city']}\n"
-            f"🕐 {v['schedule'] or '—'}",
-            reply_markup=admin_vacancy_kb(v['id']),
-            parse_mode="HTML"
-        )
-
 
 @router.callback_query(F.data.startswith("apps_"))
 async def cb_apps(callback: CallbackQuery):
@@ -490,35 +704,6 @@ async def cb_close_vacancy(callback: CallbackQuery):
 
 # ==================== АДМИН: СТАТИСТИКА ====================
 
-@router.message(F.text == "📊 Статистика")
-async def btn_stats(message: Message, state: FSMContext):
-    if not is_admin(message.from_user.id):
-        await message.answer("⛔ Только для работодателей.")
-        return
-    await state.clear()
-    await message.answer(
-        f"📊 <b>Статистика</b>\n\n"
-        f"🏙 Городов: {len(get_all_cities())}\n"
-        f"📍 ПВЗ в базе: {count_pvz()}\n"
-        f"💼 Активных вакансий: {count_active_vacancies()}\n"
-        f"📄 Всего откликов: {count_applications()}\n"
-        f"📝 Анкет соискателей: {count_job_seekers()}\n"
-        f"🏪 Анкет «Ищу работу в ПВЗ»: {count_pvz_seekers()}",
-        parse_mode="HTML"
-    )
-
-
-# ==================== АДМИН: ДОБАВИТЬ ПВЗ ====================
-
-@router.message(F.text == "📍 Добавить ПВЗ")
-async def btn_add_pvz(message: Message, state: FSMContext):
-    if not is_admin(message.from_user.id):
-        await message.answer("⛔ Только для работодателей.")
-        return
-    await state.clear()
-    await state.set_state(AddPvz.city)
-    await message.answer("📍 Введите город:")
-
 
 @router.message(AddPvz.city)
 async def addpvz_city(message: Message, state: FSMContext):
@@ -540,14 +725,6 @@ async def addpvz_address(message: Message, state: FSMContext):
 
 
 # ==================== СОИСКАТЕЛЬ ====================
-
-@router.message(F.text == "🔍 Найти работу")
-async def btn_find_job(message: Message, state: FSMContext):
-    await state.clear()
-    if not get_all_cities():
-        await message.answer("😔 Пока нет доступных вакансий.")
-        return
-    await message.answer("📍 Выберите город:", reply_markup=cities_kb("jcity"))
 
 
 @router.callback_query(F.data.startswith("jcity_"))
@@ -668,45 +845,6 @@ async def do_apply(message: Message, state: FSMContext, user, cover):
             logger.warning(f"Группа: {e}")
 
 
-@router.message(F.text == "📄 Мои отклики")
-async def btn_my_apps(message: Message, state: FSMContext):
-    await state.clear()
-    apps = get_user_applications(message.from_user.id)
-    if not apps:
-        await message.answer("📄 У вас пока нет откликов.")
-        return
-
-    st = {'new': '🆕 Новый', 'reviewed': '👁 Рассмотрен',
-          'accepted': '✅ Принят', 'rejected': '❌ Отклонён'}
-    text = "📄 <b>Ваши отклики:</b>\n\n"
-    for a in apps[:15]:
-        text += (
-            f"{st.get(a['status'], '🆕')} <b>{a['title']}</b>\n"
-            f"   📍 {a['address']}, {a['city']}\n\n"
-        )
-    await message.answer(text, parse_mode="HTML")
-
-
-@router.message(F.text == "👤 Мой профиль")
-async def btn_profile(message: Message, state: FSMContext):
-    await state.clear()
-    u = get_user(message.from_user.id)
-    if not u:
-        await message.answer("Профиль не найден. Нажмите /start")
-        return
-    await message.answer(
-        f"👤 <b>Ваш профиль</b>\n\n"
-        f"📛 Имя: {u['first_name'] or '—'}\n"
-        f"🆔 @{u['username'] or '—'}\n"
-        f"🏙 Город: {u['city'] or '—'}\n"
-        f"📱 Телефон: {u['phone'] or '—'}\n"
-        f"📅 Регистрация: {u['created_at']}",
-        parse_mode="HTML"
-    )
-
-
-
-# ==================== НАВИГАЦИЯ НАЗАД ====================
 
 @router.callback_query(F.data == "back_pvz")
 async def cb_back_pvz(callback: CallbackQuery):
@@ -724,16 +862,6 @@ async def cb_back_vacs(callback: CallbackQuery):
 
 
 # ==================== СОИСКАТЕЛЬ: АНКЕТА ====================
-
-@router.message(F.text == "📝 Оставить анкету")
-async def btn_seeker_form(message: Message, state: FSMContext):
-    await state.clear()
-    await state.set_state(Seeker.name)
-    await message.answer(
-        "📝 <b>Анкета соискателя</b>\n\n"
-        "Шаг 1 из 6. Введите ваше имя:",
-        parse_mode="HTML"
-    )
 
 
 @router.message(Seeker.name)
@@ -881,59 +1009,6 @@ async def finish_seeker(message: Message, state: FSMContext, user, comment):
             logger.warning(f"Группа (анкета): {e}")
 
 
-@router.message(F.text == "📋 Мои анкеты")
-async def btn_my_seeker_forms(message: Message, state: FSMContext):
-    await state.clear()
-    items = get_user_job_seekers(message.from_user.id)
-    if not items:
-        await message.answer("📋 У вас пока нет анкет. Нажмите «📝 Оставить анкету».")
-        return
-
-    st = {'new': '🆕 Новая', 'reviewed': '👁 Рассмотрена',
-          'accepted': '✅ Принята', 'rejected': '❌ Отклонена'}
-    text = "📋 <b>Ваши анкеты:</b>\n\n"
-    for s in items[:10]:
-        text += (
-            f"{st.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
-            f"   📱 {s['phone']} · 🏙 {s['city'] or '—'}\n"
-            f"   📅 {s['created_at'][:16]}\n\n"
-        )
-    await message.answer(text, parse_mode="HTML")
-
-
-
-# ==================== АДМИН: АНКЕТЫ СОИСКАТЕЛЕЙ ====================
-
-@router.message(F.text == "📝 Анкеты соискателей")
-async def btn_admin_seekers(message: Message, state: FSMContext):
-    if not is_admin(message.from_user.id):
-        await message.answer("⛔ Только для работодателей.")
-        return
-    await state.clear()
-    items = get_job_seekers(30)
-    if not items:
-        await message.answer("📝 Анкет пока нет.")
-        return
-
-    off_map = {"yes": "✅ Да", "no": "❌ Нет", "any": "🤷 Не важно"}
-    term_map = {"day": "1 день", "two": "2 дня", "long": "Постоянно"}
-    st = {'new': '🆕', 'reviewed': '👁', 'accepted': '✅', 'rejected': '❌'}
-
-    await message.answer(f"📝 <b>Анкеты соискателей ({len(items)}):</b>", parse_mode="HTML")
-    for s in items[:20]:
-        await message.answer(
-            f"{st.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
-            f"📱 {s['phone']}\n"
-            f"🎂 {s['birth_date'] or '—'}\n"
-            f"💼 Официально: {off_map.get(s['official'], '—')}\n"
-            f"📅 Срок: {term_map.get(s['term'], '—')}\n"
-            f"🏙 {s['city'] or '—'}\n"
-            f"💬 {s['comment'] or '—'}\n"
-            f"🕐 {s['created_at'][:16]}",
-            reply_markup=seeker_status_kb(s['id']),
-            parse_mode="HTML"
-        )
-
 
 @router.callback_query(F.data.startswith("sk_"))
 async def cb_seeker_status(callback: CallbackQuery):
@@ -947,16 +1022,6 @@ async def cb_seeker_status(callback: CallbackQuery):
 
 
 # ==================== СОИСКАТЕЛЬ: АНКЕТА «ИЩУ РАБОТУ В ПВЗ» ====================
-
-@router.message(F.text == "🏪 Ищу работу в ПВЗ")
-async def btn_pvz_seeker(message: Message, state: FSMContext):
-    await state.clear()
-    await state.set_state(PvzSeeker.name)
-    await message.answer(
-        "🏪 <b>Анкета: ищу работу в ПВЗ</b>\n\n"
-        "Шаг 1 из 10. Введите ваше имя:",
-        parse_mode="HTML"
-    )
 
 
 @router.message(PvzSeeker.name)
@@ -1165,67 +1230,6 @@ async def finish_pvz_seeker(message: Message, state: FSMContext, user, comment):
         except Exception as e:
             logger.warning(f"Группа (анкета ПВЗ): {e}")
 
-
-@router.message(F.text == "📋 Мои анкеты ПВЗ")
-async def btn_my_pvz_forms(message: Message, state: FSMContext):
-    await state.clear()
-    items = get_user_pvz_seekers(message.from_user.id)
-    if not items:
-        await message.answer("📋 У вас пока нет анкет ПВЗ. Нажмите «🏪 Ищу работу в ПВЗ».")
-        return
-
-    st = {'new': '🆕 Новая', 'reviewed': '👁 Рассмотрена',
-          'accepted': '✅ Принята', 'rejected': '❌ Отклонена'}
-    text = "📋 <b>Ваши анкеты ПВЗ:</b>\n\n"
-    for s in items[:10]:
-        text += (
-            f"{st.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
-            f"   📱 {s['phone']} · 🏙 {s['city'] or '—'}\n"
-            f"   📅 {s['created_at'][:16]}\n\n"
-        )
-    await message.answer(text, parse_mode="HTML")
-
-
-
-# ==================== АДМИН: АНКЕТЫ ПВЗ ====================
-
-@router.message(F.text == "🏪 Анкеты ПВЗ")
-async def btn_admin_pvz_seekers(message: Message, state: FSMContext):
-    if not is_admin(message.from_user.id):
-        await message.answer("⛔ Только для работодателей.")
-        return
-    await state.clear()
-    items = get_pvz_seekers(30)
-    if not items:
-        await message.answer("🏪 Анкет ПВЗ пока нет.")
-        return
-
-    exp_map = {"yes": "✅ Есть", "no": "❌ Нет"}
-    cit_map = {"rf": "🇷🇺 РФ", "other": "🌍 Другое"}
-    sh_map = {"day": "☀️ Дневные", "night": "🌙 Ночные", "any": "🔄 Любые"}
-    off_map = {"yes": "✅ Да", "no": "❌ Нет", "any": "🤷 Не важно"}
-    term_map = {"day": "1 день", "two": "2 дня", "long": "Постоянно"}
-    st = {'new': '🆕', 'reviewed': '👁', 'accepted': '✅', 'rejected': '❌'}
-
-    await message.answer(f"🏪 <b>Анкеты «Ищу работу в ПВЗ» ({len(items)}):</b>", parse_mode="HTML")
-    for s in items[:20]:
-        sal = f"{s['salary_want']} ₽" if s['salary_want'] else "—"
-        await message.answer(
-            f"{st.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
-            f"📱 {s['phone']}\n"
-            f"🎂 {s['birth_date'] or '—'}\n"
-            f"🏙 {s['city'] or '—'}\n"
-            f"💼 Опыт: {exp_map.get(s['experience'], '—')}\n"
-            f"🪪 {cit_map.get(s['citizenship'], '—')}\n"
-            f"🕐 {sh_map.get(s['shifts'], '—')}\n"
-            f"💰 {sal}\n"
-            f"📋 Официально: {off_map.get(s['official'], '—')}\n"
-            f"📅 {term_map.get(s['term'], '—')}\n"
-            f"💬 {s['comment'] or '—'}\n"
-            f"🕐 {s['created_at'][:16]}",
-            reply_markup=pvz_seeker_status_kb(s['id']),
-            parse_mode="HTML"
-        )
 
 
 @router.callback_query(F.data.startswith("psk_"))
