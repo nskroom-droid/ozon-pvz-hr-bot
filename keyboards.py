@@ -5,7 +5,7 @@ from aiogram.types import (
 
 from database import (
     get_cities, get_pvz_by_city, get_seeker_cities, get_vacancies_by_city,
-    get_vacancies_by_pvz,
+    get_vacancies_by_pvz, get_districts, get_pvz_by_district,
 )
 
 
