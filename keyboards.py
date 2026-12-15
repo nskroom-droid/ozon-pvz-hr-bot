@@ -53,11 +53,12 @@ def pvz_selection_keyboard(city):
     pvz_list = get_pvz_by_city(city)
     buttons = []
     for pvz in pvz_list:
+        address = pvz.get('address', 'Адрес не указан')
         buttons.append([InlineKeyboardButton(
-            text=f"📍 {pvz['address']}",
+            text=f"📍 {address}",
             callback_data=f"pvz_{pvz['id']}"
         )])
-    buttons.append([InlineKeyboardButton(text="◀️ Сменить город", callback_data="choose_city")])
+    buttons.append([InlineKeyboardButton(text="◀️ Сменить город", callback_data="back_to_cities")])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
