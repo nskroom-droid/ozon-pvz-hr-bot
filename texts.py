@@ -93,6 +93,21 @@ def pvz_seeker_card(s: dict) -> str:
     )
 
 
+def seeker_list_item(s: dict, index: int) -> str:
+    """Строка списка анкет города для работодателя."""
+    salary = f"{s['salary_want']} ₽" if s.get("salary_want") else "—"
+    return (
+        f"{index}. <b>{s['name']}</b> · {STATUS.get(s.get('status'), '🆕')}\n"
+        f"   📱 {s['phone']}\n"
+        f"   🎂 {s.get('birth_date') or '—'} · 🪪 {CITIZENSHIP.get(s.get('citizenship'), '—')}\n"
+        f"   💼 Опыт: {EXPERIENCE.get(s.get('experience'), '—')} · "
+        f"🕐 {SHIFTS.get(s.get('shifts'), '—')}\n"
+        f"   💰 {salary} · 📋 {OFFICIAL.get(s.get('official'), '—')} · "
+        f"📅 {TERM.get(s.get('term'), '—')}\n"
+        f"   🗓 {created_at(s.get('created_at'))}"
+    )
+
+
 def application_card(a: dict) -> str:
     name = a.get("first_name") or a.get("username") or "Аноним"
     return (
