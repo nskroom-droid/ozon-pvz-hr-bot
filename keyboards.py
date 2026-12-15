@@ -12,11 +12,14 @@ def main_menu(role):
             [KeyboardButton(text="➕ Создать вакансию")],
             [KeyboardButton(text="📋 Мои вакансии")],
             [KeyboardButton(text="📊 Статистика")],
+            [KeyboardButton(text="📝 Анкеты соискателей")],
             [KeyboardButton(text="📍 Добавить ПВЗ")],
         ]
     else:
         rows = [
             [KeyboardButton(text="🔍 Найти работу")],
+            [KeyboardButton(text="📝 Оставить анкету")],
+            [KeyboardButton(text="📋 Мои анкеты")],
             [KeyboardButton(text="📄 Мои отклики")],
             [KeyboardButton(text="👤 Мой профиль")],
         ]
@@ -112,4 +115,22 @@ def schedule_kb():
 def skip_kb():
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="⏭ Пропустить", callback_data="skip")],
+    ])
+
+
+def official_kb():
+    """Официальное трудоустройство."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✅ Да, нужно", callback_data="off_yes")],
+        [InlineKeyboardButton(text="❌ Нет, не нужно", callback_data="off_no")],
+        [InlineKeyboardButton(text="🤷 Не важно", callback_data="off_any")],
+    ])
+
+
+def term_kb():
+    """Срок работы."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📅 На 1 день (замена)", callback_data="term_day")],
+        [InlineKeyboardButton(text="📅 На 2 дня (замена)", callback_data="term_two")],
+        [InlineKeyboardButton(text="📆 Постоянно", callback_data="term_long")],
     ])
