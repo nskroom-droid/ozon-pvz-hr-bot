@@ -15,7 +15,7 @@ echo "🐍 Установка Python 3.12..."
 apt install -y software-properties-common
 add-apt-repository -y ppa:deadsnakes/ppa
 apt update
-apt install -y python3.12 python3.12-venv python3.12-dev python3.12-distutils
+apt install -y python3.12 python3.12-venv python3.12-dev
 
 # Установка git
 echo "📥 Установка git..."
