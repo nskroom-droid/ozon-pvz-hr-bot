@@ -18,10 +18,13 @@ from database import (
     create_application, has_applied, get_applications_by_vacancy,
     get_user_applications, update_application_status, get_application_by_id,
     count_applications,
+    create_job_seeker, get_job_seekers, get_user_job_seekers,
+    count_job_seekers, update_seeker_status,
 )
 from keyboards import (
     main_menu, role_kb, cities_kb, pvz_kb, vacancies_kb, vacancy_card_kb,
     admin_vacancy_kb, app_status_kb, schedule_kb, skip_kb,
+    official_kb, term_kb, seeker_status_kb,
 )
 
 logging.basicConfig(
@@ -41,6 +44,18 @@ class Vac(StatesGroup):
     salary_to = State()
     schedule = State()
     description = State()
+    contact_name = State()
+    contact_phone = State()
+
+
+class Seeker(StatesGroup):
+    name = State()
+    phone = State()
+    birth_date = State()
+    official = State()
+    term = State()
+    city = State()
+    comment = State()
 
 
 class AddPvz(StatesGroup):
@@ -268,16 +283,48 @@ async def vac_schedule(callback: CallbackQuery, state: FSMContext):
 
 @router.callback_query(Vac.description, F.data == "skip")
 async def vac_desc_skip(callback: CallbackQuery, state: FSMContext):
-    await finish_vacancy(callback.message, state, None)
+    await state.update_data(description=None)
+    await state.set_state(Vac.contact_name)
+    await callback.message.edit_text(
+        "👤 <b>Контактное лицо</b>\n\nВведите имя того, кто оставляет вакансию:",
+        parse_mode="HTML"
+    )
     await callback.answer()
 
 
 @router.message(Vac.description)
 async def vac_description(message: Message, state: FSMContext):
-    await finish_vacancy(message, state, message.text)
+    await state.update_data(description=message.text)
+    await state.set_state(Vac.contact_name)
+    await message.answer(
+        "👤 <b>Контактное лицо</b>\n\nВведите имя того, кто оставляет вакансию:",
+        parse_mode="HTML"
+    )
 
 
-async def finish_vacancy(message: Message, state: FSMContext, description):
+@router.message(Vac.contact_name)
+async def vac_contact_name(message: Message, state: FSMContext):
+    name = (message.text or "").strip()
+    if len(name) < 2 or len(name) > 60:
+        await message.answer("❌ Имя от 2 до 60 символов. Попробуйте ещё:")
+        return
+    await state.update_data(contact_name=name)
+    await state.set_state(Vac.contact_phone)
+    await message.answer("📱 Введите номер телефона для связи:")
+
+
+@router.message(Vac.contact_phone)
+async def vac_contact_phone(message: Message, state: FSMContext):
+    phone = (message.text or "").strip()
+    digits = "".join(ch for ch in phone if ch.isdigit())
+    if len(digits) < 10:
+        await message.answer("❌ Номер слишком короткий. Введите телефон ещё раз:")
+        return
+    await state.update_data(contact_phone=phone)
+    await finish_vacancy(message, state)
+
+
+async def finish_vacancy(message: Message, state: FSMContext):
     data = await state.get_data()
     await state.clear()
 
@@ -287,7 +334,9 @@ async def finish_vacancy(message: Message, state: FSMContext, description):
         salary_from=data.get('salary_from'),
         salary_to=data.get('salary_to'),
         schedule=data.get('schedule'),
-        description=description,
+        description=data.get('description'),
+        contact_name=data.get('contact_name'),
+        contact_phone=data.get('contact_phone'),
     )
     pvz = get_pvz_by_id(data['pvz_id'])
 
@@ -304,7 +353,8 @@ async def finish_vacancy(message: Message, state: FSMContext, description):
         f"💼 {data['title']}\n"
         f"📍 {pvz['address']}, {pvz['city']}\n"
         f"💰 {sal}\n"
-        f"🕐 {data.get('schedule') or 'не указан'}\n\n"
+        f"🕐 {data.get('schedule') or 'не указан'}\n"
+        f"👤 {data.get('contact_name') or '—'} · {data.get('contact_phone') or '—'}\n\n"
         f"ID: {vid}",
         reply_markup=main_menu('admin'),
         parse_mode="HTML"
@@ -422,7 +472,8 @@ async def btn_stats(message: Message, state: FSMContext):
         f"🏙 Городов: {len(get_all_cities())}\n"
         f"📍 ПВЗ в базе: {count_pvz()}\n"
         f"💼 Активных вакансий: {count_active_vacancies()}\n"
-        f"📄 Всего откликов: {count_applications()}",
+        f"📄 Всего откликов: {count_applications()}\n"
+        f"📝 Анкет соискателей: {count_job_seekers()}",
         parse_mode="HTML"
     )
 
@@ -516,7 +567,8 @@ async def job_vacancy(callback: CallbackQuery):
         f"💼 <b>{v['title']}</b>\n\n"
         f"📍 {v['address']}, {v['city']}\n"
         f"💰 {sal}\n"
-        f"🕐 {v['schedule'] or '—'}\n\n"
+        f"🕐 {v['schedule'] or '—'}\n"
+        f"👤 {v['contact_name'] or '—'} · {v['contact_phone'] or '—'}\n\n"
         f"{v['description'] or ''}",
         reply_markup=vacancy_card_kb(vid, applied),
         parse_mode="HTML"
@@ -638,6 +690,220 @@ async def cb_back_vacs(callback: CallbackQuery):
     """Назад к списку вакансий (соискатель)."""
     await callback.message.edit_text("📍 Выберите город:", reply_markup=cities_kb("jcity"))
     await callback.answer()
+
+
+
+# ==================== СОИСКАТЕЛЬ: АНКЕТА ====================
+
+@router.message(F.text == "📝 Оставить анкету")
+async def btn_seeker_form(message: Message, state: FSMContext):
+    await state.clear()
+    await state.set_state(Seeker.name)
+    await message.answer(
+        "📝 <b>Анкета соискателя</b>\n\n"
+        "Шаг 1 из 6. Введите ваше имя:",
+        parse_mode="HTML"
+    )
+
+
+@router.message(Seeker.name)
+async def seeker_name(message: Message, state: FSMContext):
+    name = (message.text or "").strip()
+    if len(name) < 2 or len(name) > 60:
+        await message.answer("❌ Имя от 2 до 60 символов. Попробуйте ещё:")
+        return
+    await state.update_data(name=name)
+    await state.set_state(Seeker.phone)
+    await message.answer("Шаг 2 из 6. 📱 Введите номер телефона:")
+
+
+@router.message(Seeker.phone)
+async def seeker_phone(message: Message, state: FSMContext):
+    phone = (message.text or "").strip()
+    digits = "".join(ch for ch in phone if ch.isdigit())
+    if len(digits) < 10:
+        await message.answer("❌ Номер слишком короткий. Введите телефон ещё раз:")
+        return
+    await state.update_data(phone=phone)
+    await state.set_state(Seeker.birth_date)
+    await message.answer("Шаг 3 из 6. 🎂 Дата рождения (например: 15.03.1995):")
+
+
+@router.message(Seeker.birth_date)
+async def seeker_birth(message: Message, state: FSMContext):
+    txt = (message.text or "").strip()
+    if len(txt) < 6:
+        await message.answer("❌ Введите дату, например 15.03.1995:")
+        return
+    await state.update_data(birth_date=txt)
+    await state.set_state(Seeker.official)
+    await message.answer(
+        "Шаг 4 из 6. 💼 Нужно официальное трудоустройство?",
+        reply_markup=official_kb()
+    )
+
+
+@router.callback_query(Seeker.official, F.data.startswith("off_"))
+async def seeker_official(callback: CallbackQuery, state: FSMContext):
+    val = callback.data[len("off_"):]
+    await state.update_data(official=val)
+    await state.set_state(Seeker.term)
+    await callback.message.edit_text(
+        "Шаг 5 из 6. 📅 На какой срок ищете работу?",
+        reply_markup=term_kb()
+    )
+    await callback.answer()
+
+
+@router.callback_query(Seeker.term, F.data.startswith("term_"))
+async def seeker_term(callback: CallbackQuery, state: FSMContext):
+    val = callback.data[len("term_"):]
+    await state.update_data(term=val)
+    await state.set_state(Seeker.city)
+    await callback.message.edit_text(
+        "Шаг 6 из 6. 🏙 Введите город, где ищете работу:"
+    )
+    await callback.answer()
+
+
+@router.message(Seeker.city)
+async def seeker_city(message: Message, state: FSMContext):
+    city = (message.text or "").strip()
+    if len(city) < 2:
+        await message.answer("❌ Введите город:")
+        return
+    await state.update_data(city=city)
+    await state.set_state(Seeker.comment)
+    await message.answer(
+        "💬 Добавьте комментарий (опыт, пожелания) или нажмите «Пропустить»:",
+        reply_markup=skip_kb()
+    )
+
+
+@router.callback_query(Seeker.comment, F.data == "skip")
+async def seeker_comment_skip(callback: CallbackQuery, state: FSMContext):
+    await finish_seeker(callback.message, state, callback.from_user, None)
+    await callback.answer()
+
+
+@router.message(Seeker.comment)
+async def seeker_comment(message: Message, state: FSMContext):
+    await finish_seeker(message, state, message.from_user, message.text)
+
+
+async def finish_seeker(message: Message, state: FSMContext, user, comment):
+    data = await state.get_data()
+    await state.clear()
+
+    sid = create_job_seeker(
+        user_id=user.id,
+        name=data['name'],
+        phone=data['phone'],
+        birth_date=data.get('birth_date'),
+        official=data.get('official'),
+        term=data.get('term'),
+        city=data.get('city'),
+        comment=comment,
+    )
+
+    off = {"yes": "✅ Да", "no": "❌ Нет", "any": "🤷 Не важно"}.get(data.get('official'), "—")
+    term = {"day": "1 день", "two": "2 дня", "long": "Постоянно"}.get(data.get('term'), "—")
+
+    await message.answer(
+        f"✅ <b>Анкета отправлена!</b>\n\n"
+        f"👤 {data['name']}\n"
+        f"📱 {data['phone']}\n"
+        f"🎂 {data.get('birth_date') or '—'}\n"
+        f"💼 Официально: {off}\n"
+        f"📅 Срок: {term}\n"
+        f"🏙 Город: {data.get('city') or '—'}\n"
+        f"💬 {comment or '—'}\n\n"
+        f"Номер анкеты: {sid}",
+        reply_markup=main_menu(role_of(user.id)),
+        parse_mode="HTML"
+    )
+
+    if GROUP_CHAT_ID:
+        try:
+            await message.bot.send_message(
+                GROUP_CHAT_ID,
+                f"📝 <b>Новая анкета соискателя</b>\n\n"
+                f"👤 {data['name']}\n"
+                f"📱 {data['phone']}\n"
+                f"🎂 {data.get('birth_date') or '—'}\n"
+                f"💼 Официально: {off}\n"
+                f"📅 Срок: {term}\n"
+                f"🏙 Город: {data.get('city') or '—'}\n"
+                f"💬 {comment or '—'}\n"
+                f"🆔 @{user.username or '—'}",
+                parse_mode="HTML"
+            )
+        except Exception as e:
+            logger.warning(f"Группа (анкета): {e}")
+
+
+@router.message(F.text == "📋 Мои анкеты")
+async def btn_my_seeker_forms(message: Message, state: FSMContext):
+    await state.clear()
+    items = get_user_job_seekers(message.from_user.id)
+    if not items:
+        await message.answer("📋 У вас пока нет анкет. Нажмите «📝 Оставить анкету».")
+        return
+
+    st = {'new': '🆕 Новая', 'reviewed': '👁 Рассмотрена',
+          'accepted': '✅ Принята', 'rejected': '❌ Отклонена'}
+    text = "📋 <b>Ваши анкеты:</b>\n\n"
+    for s in items[:10]:
+        text += (
+            f"{st.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
+            f"   📱 {s['phone']} · 🏙 {s['city'] or '—'}\n"
+            f"   📅 {s['created_at'][:16]}\n\n"
+        )
+    await message.answer(text, parse_mode="HTML")
+
+
+
+# ==================== АДМИН: АНКЕТЫ СОИСКАТЕЛЕЙ ====================
+
+@router.message(F.text == "📝 Анкеты соискателей")
+async def btn_admin_seekers(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await message.answer("⛔ Только для работодателей.")
+        return
+    await state.clear()
+    items = get_job_seekers(30)
+    if not items:
+        await message.answer("📝 Анкет пока нет.")
+        return
+
+    off_map = {"yes": "✅ Да", "no": "❌ Нет", "any": "🤷 Не важно"}
+    term_map = {"day": "1 день", "two": "2 дня", "long": "Постоянно"}
+    st = {'new': '🆕', 'reviewed': '👁', 'accepted': '✅', 'rejected': '❌'}
+
+    await message.answer(f"📝 <b>Анкеты соискателей ({len(items)}):</b>", parse_mode="HTML")
+    for s in items[:20]:
+        await message.answer(
+            f"{st.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
+            f"📱 {s['phone']}\n"
+            f"🎂 {s['birth_date'] or '—'}\n"
+            f"💼 Официально: {off_map.get(s['official'], '—')}\n"
+            f"📅 Срок: {term_map.get(s['term'], '—')}\n"
+            f"🏙 {s['city'] or '—'}\n"
+            f"💬 {s['comment'] or '—'}\n"
+            f"🕐 {s['created_at'][:16]}",
+            reply_markup=seeker_status_kb(s['id']),
+            parse_mode="HTML"
+        )
+
+
+@router.callback_query(F.data.startswith("sk_"))
+async def cb_seeker_status(callback: CallbackQuery):
+    parts = callback.data.split("_", 2)
+    status, sid = parts[1], int(parts[2])
+    update_seeker_status(sid, status)
+    labels = {'accepted': '✅ Принята', 'rejected': '❌ Отклонена', 'reviewed': '👁 Рассмотрена'}
+    await callback.message.edit_text(f"Анкета: {labels.get(status, status)}")
+    await callback.answer("Готово")
 
 
 # ==================== ЗАПУСК ====================
