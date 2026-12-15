@@ -19,7 +19,7 @@ def main_menu(role):
     else:
         rows = [
             [KeyboardButton(text="🔍 Найти работу")],
-            [KeyboardButton(text="🏪 Ищу работу в ПВЗ")],
+            [KeyboardButton(text="Анкета ищу работу")],
             [KeyboardButton(text="📝 Оставить анкету")],
             [KeyboardButton(text="📋 Мои анкеты ПВЗ")],
             [KeyboardButton(text="📋 Мои анкеты")],
