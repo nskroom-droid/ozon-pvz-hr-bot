@@ -5,7 +5,7 @@ from aiogram.types import (
 
 from database import (
     get_cities, get_pvz_by_city, get_seeker_cities, get_vacancies_by_city,
-    get_vacancies_by_pvz, get_districts, get_pvz_by_district,
+    get_vacancies_by_pvz, get_districts, get_pvz_by_district, load_districts,
 )
 
 
@@ -119,11 +119,14 @@ def confirm_delete_kb(sid: int) -> InlineKeyboardMarkup:
 
 def districts_kb(prefix: str, back: str, city: str = None,
                  back_text: str = "◀️ Назад") -> InlineKeyboardMarkup:
-    """Список районов города — по кнопке на район."""
-    rows = [
-        [InlineKeyboardButton(text=f"🏙 {d}", callback_data=f"{prefix}:{d}")]
-        for d in get_districts(city)
-    ]
+    """Районы с микрорайонами в скобках — по кнопке на район."""
+    rows = []
+    for d in load_districts():
+        micro = ", ".join(d["microdistricts"])
+        rows.append([InlineKeyboardButton(
+            text=f"🏙 {d['name']} ({micro})",
+            callback_data=f"{prefix}:{d['name']}",
+        )])
     rows.append([InlineKeyboardButton(text=back_text, callback_data=back)])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
