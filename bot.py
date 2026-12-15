@@ -429,13 +429,16 @@ async def menu_my_applications(message: Message, state: FSMContext):
     if not apps:
         await message.answer("📄 У вас пока нет откликов.")
         return
-    text = "📄 <b>Ваши отклики:</b>\n\n"
+    await message.answer(
+        f"📄 <b>Ваши отклики</b>\n\nВсего: <b>{len(apps)}</b>",
+        parse_mode="HTML",
+    )
     for a in apps[:15]:
-        text += (
-            f"{texts.STATUS.get(a['status'], '🆕')} <b>{a['title']}</b>\n"
-            f"   📍 {a['address']}, {a['city']}\n\n"
+        await message.answer(
+            texts.my_application_card(a),
+            reply_markup=kb.vacancy_open_kb(a["vacancy_id"]),
+            parse_mode="HTML",
         )
-    await message.answer(text, parse_mode="HTML")
 
 
 @router.message(F.text == kb.BTN_SWITCH_ROLE)
