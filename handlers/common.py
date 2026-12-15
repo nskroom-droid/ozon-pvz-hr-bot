@@ -2,6 +2,7 @@
 from aiogram import Router, F
 from aiogram.filters import Command, CommandStart
 from aiogram.types import Message, CallbackQuery
+from aiogram.fsm.context import FSMContext
 from database import get_user, create_user, update_user_role
 from keyboards import main_menu_keyboard, role_selection_keyboard
 from config import ADMIN_IDS
@@ -116,3 +117,54 @@ async def cmd_cancel(message: Message):
         "❌ Действие отменено.",
         reply_markup=main_menu_keyboard(role)
     )
+
+
+# === Обработчики кнопок главного меню ===
+
+@router.message(F.text == "➕ Создать вакансию")
+async def btn_create_vacancy(message: Message, state: FSMContext):
+    """Кнопка «Создать вакансию»."""
+    from handlers.admin import handle_create_vacancy
+    await handle_create_vacancy(message, state)
+
+
+@router.message(F.text == "📋 Мои вакансии")
+async def btn_my_vacancies(message: Message):
+    """Кнопка «Мои вакансии»."""
+    from handlers.admin import handle_my_vacancies
+    await handle_my_vacancies(message)
+
+
+@router.message(F.text == "📊 Статистика")
+async def btn_stats(message: Message):
+    """Кнопка «Статистика»."""
+    from handlers.admin import handle_stats
+    await handle_stats(message)
+
+
+@router.message(F.text == "📍 Добавить ПВЗ")
+async def btn_add_pvz(message: Message, state: FSMContext):
+    """Кнопка «Добавить ПВЗ»."""
+    from handlers.admin import start_add_pvz
+    await start_add_pvz(message, state)
+
+
+@router.message(F.text == "🔍 Найти работу")
+async def btn_find_job(message: Message, state: FSMContext):
+    """Кнопка «Найти работу»."""
+    from handlers.applicant import handle_find_job
+    await handle_find_job(message, state)
+
+
+@router.message(F.text == "📄 Мои отклики")
+async def btn_my_applications(message: Message):
+    """Кнопка «Мои отклики»."""
+    from handlers.applicant import handle_my_applications
+    await handle_my_applications(message)
+
+
+@router.message(F.text == "👤 Мой профиль")
+async def btn_my_profile(message: Message):
+    """Кнопка «Мой профиль»."""
+    from handlers.applicant import handle_my_profile
+    await handle_my_profile(message)
