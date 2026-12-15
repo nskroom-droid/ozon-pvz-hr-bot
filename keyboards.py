@@ -19,6 +19,7 @@ BTN_SEEKER_FORM = "Анкета ищу работу"
 BTN_MY_SEEKER_FORMS = "📋 Мои анкеты"
 BTN_MY_APPLICATIONS = "📄 Мои отклики"
 BTN_PROFILE = "👤 Мой профиль"
+BTN_SWITCH_ROLE = "🔄 Сменить роль"
 
 
 def main_menu(role: str) -> ReplyKeyboardMarkup:
@@ -29,6 +30,7 @@ def main_menu(role: str) -> ReplyKeyboardMarkup:
             [KeyboardButton(text=BTN_STATS)],
             [KeyboardButton(text=BTN_PVZ_SEEKERS)],
             [KeyboardButton(text=BTN_ADD_PVZ)],
+            [KeyboardButton(text=BTN_SWITCH_ROLE)],
         ]
     else:
         rows = [
@@ -37,6 +39,7 @@ def main_menu(role: str) -> ReplyKeyboardMarkup:
             [KeyboardButton(text=BTN_MY_SEEKER_FORMS)],
             [KeyboardButton(text=BTN_MY_APPLICATIONS)],
             [KeyboardButton(text=BTN_PROFILE)],
+            [KeyboardButton(text=BTN_SWITCH_ROLE)],
         ]
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
