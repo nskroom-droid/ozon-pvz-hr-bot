@@ -623,6 +623,23 @@ async def btn_profile(message: Message, state: FSMContext):
     )
 
 
+
+# ==================== НАВИГАЦИЯ НАЗАД ====================
+
+@router.callback_query(F.data == "back_pvz")
+async def cb_back_pvz(callback: CallbackQuery):
+    """Назад к списку ПВЗ (соискатель)."""
+    await callback.message.edit_text("📍 Выберите город:", reply_markup=cities_kb("jcity"))
+    await callback.answer()
+
+
+@router.callback_query(F.data == "back_vacs")
+async def cb_back_vacs(callback: CallbackQuery):
+    """Назад к списку вакансий (соискатель)."""
+    await callback.message.edit_text("📍 Выберите город:", reply_markup=cities_kb("jcity"))
+    await callback.answer()
+
+
 # ==================== ЗАПУСК ====================
 
 async def on_startup(bot: Bot):
