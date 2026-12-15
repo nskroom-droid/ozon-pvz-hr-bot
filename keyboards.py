@@ -252,3 +252,17 @@ def seeker_status_kb(sid: int) -> InlineKeyboardMarkup:
         ],
         [InlineKeyboardButton(text="👁 Рассмотрена", callback_data=f"sk:reviewed:{sid}")],
     ])
+
+def microdistricts_kb(prefix: str, back: str,
+                      back_text: str = "◀️ Назад") -> InlineKeyboardMarkup:
+    """Микрорайоны Екатеринбурга — по кнопке на каждый."""
+    import json, os
+    path = os.path.join(os.path.dirname(__file__), "data", "microdistricts.json")
+    with open(path, encoding="utf-8") as f:
+        items = json.load(f)["microdistricts"]
+    rows = [
+        [InlineKeyboardButton(text=f"🏘 {m}", callback_data=f"{prefix}:{m}")]
+        for m in items
+    ]
+    rows.append([InlineKeyboardButton(text=back_text, callback_data=back)])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
