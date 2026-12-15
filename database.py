@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS pvz_points (
     lat        REAL,
     lon        REAL,
     ozon_code  TEXT,
+    district   TEXT,
     is_active  INTEGER DEFAULT 1
 );
 
@@ -113,6 +114,12 @@ MIGRATIONS = {
         "contact_phone": "TEXT",
         "owner_id": "INTEGER",
     },
+    "pvz_points": {
+        "district": "TEXT",
+    },
+    "pvz_seekers": {
+        "district": "TEXT",
+    },
 }
 
 
@@ -150,6 +157,93 @@ def set_user_role(tid: int, role: str):
 
 
 # ==================== ПВЗ ====================
+
+import json
+import os
+
+DISTRICTS_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "data", "districts.json"
+)
+
+_DISTRICTS_CACHE = None
+
+
+def load_districts():
+    """Читает справочник районов из data/districts.json."""
+    global _DISTRICTS_CACHE
+    if _DISTRICTS_CACHE is None:
+        with open(DISTRICTS_PATH, encoding="utf-8") as f:
+            _DISTRICTS_CACHE = json.load(f)["districts"]
+    return _DISTRICTS_CACHE
+
+
+def district_names():
+    """Названия районов по порядку из справочника."""
+    return [d["name"] for d in load_districts()]
+
+
+def district_by_name(name: str):
+    for d in load_districts():
+        if d["name"] == name:
+            return d
+    return None
+
+
+def microdistricts_of(name: str):
+    d = district_by_name(name)
+    return d["microdistricts"] if d else []
+
+
+def districts_for_microdistrict(micro: str):
+    """В каких районах числится микрорайон (Широкая Речка — в двух)."""
+    return [d["name"] for d in load_districts() if micro in d["microdistricts"]]
+
+
+def get_districts(city: str = None):
+    """Районы, в которых есть активные ПВЗ."""
+    with db() as conn:
+        if city:
+            rows = conn.execute(
+                "SELECT DISTINCT district FROM pvz_points "
+                "WHERE is_active = 1 AND city = ? AND district IS NOT NULL "
+                "ORDER BY district", (city,)
+            )
+        else:
+            rows = conn.execute(
+                "SELECT DISTINCT district FROM pvz_points "
+                "WHERE is_active = 1 AND district IS NOT NULL ORDER BY district"
+            )
+        return [r["district"] for r in rows]
+
+
+def get_pvz_by_district(city: str, district: str):
+    with db() as conn:
+        return _rows(conn.execute(
+            "SELECT * FROM pvz_points WHERE city = ? AND district = ? "
+            "AND is_active = 1 ORDER BY address", (city, district)
+        ))
+
+
+def get_vacancies_by_district(city: str, district: str):
+    """Активные вакансии района, новые сверху."""
+    with db() as conn:
+        return _rows(conn.execute(
+            "SELECT v.*, p.city, p.address, p.district FROM vacancies v "
+            "JOIN pvz_points p ON v.pvz_id = p.id "
+            "WHERE p.city = ? AND p.district = ? AND v.is_active = 1 "
+            "ORDER BY v.created_at DESC", (city, district)
+        ))
+
+
+def get_seeker_districts(city: str):
+    """Районы, в которых есть анкеты соискателей."""
+    with db() as conn:
+        rows = conn.execute(
+            "SELECT DISTINCT district FROM pvz_seekers "
+            "WHERE city = ? AND district IS NOT NULL ORDER BY district", (city,)
+        )
+        return [r["district"] for r in rows]
+
 
 def get_cities():
     with db() as conn:
