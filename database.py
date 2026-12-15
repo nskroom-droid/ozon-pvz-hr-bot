@@ -83,8 +83,23 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_app_vac ON applications(vacancy_id);
         CREATE INDEX IF NOT EXISTS idx_pvz_city ON pvz_points(city);
     """)
+
+    # --- Миграции для старых баз ---
+    _migrate(conn)
     conn.commit()
     conn.close()
+
+
+def _migrate(conn):
+    """Добавляет недостающие колонки в существующие таблицы."""
+    def cols(table):
+        return {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+
+    vac_cols = cols("vacancies")
+    if "contact_name" not in vac_cols:
+        conn.execute("ALTER TABLE vacancies ADD COLUMN contact_name TEXT")
+    if "contact_phone" not in vac_cols:
+        conn.execute("ALTER TABLE vacancies ADD COLUMN contact_phone TEXT")
 
 
 # === Пользователи ===
