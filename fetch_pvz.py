@@ -11,38 +11,42 @@ import json
 import urllib.request
 import urllib.parse
 import os
+import time
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 
-# Запрос к Overpass API: все пункты выдачи Ozon в Свердловской области
+# Упрощённый запрос к Overpass API
 OVERPASS_QUERY = """
-[out:json][timeout:60];
+[out:json][timeout:300];
 area["name"="Свердловская область"]["admin_level"=4]->.searchArea;
 (
-  node["brand"~"Ozon",i](area.searchArea);
-  way["brand"~"Ozon",i](area.searchArea);
-  node["name"~"Ozon",i]["shop"="parcel_pickup"](area.searchArea);
-  way["name"~"Ozon",i]["shop"="parcel_pickup"](area.searchArea);
-  node["brand"~"Ozon",i]["shop"="parcel_pickup"](area.searchArea);
-  way["brand"~"Ozon",i]["shop"="parcel_pickup"](area.searchArea);
-  node["operator"~"Ozon",i](area.searchArea);
-  way["operator"~"Ozon",i](area.searchArea);
+  node["shop"="parcel_pickup"]["brand"~"Ozon",i](area.searchArea);
+  way["shop"="parcel_pickup"]["brand"~"Ozon",i](area.searchArea);
 );
 out body center;
 """
 
-def fetch_from_overpass():
-    """Получить данные ПВЗ из Overpass API"""
-    print("📡 Запрос к OpenStreetMap (Overpass API)...")
-    
-    data = urllib.parse.urlencode({"data": OVERPASS_QUERY}).encode("utf-8")
-    req = urllib.request.Request(OVERPASS_URL, data=data)
-    req.add_header("User-Agent", "OzonPVZHRBot/1.0")
-    
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        result = json.loads(resp.read().decode("utf-8"))
-    
-    return result.get("elements", [])
+def fetch_from_overpass(retries=3):
+    """Получить данные ПВЗ из Overpass API с повторными попытками"""
+    for attempt in range(retries):
+        try:
+            print(f"📡 Запрос к OpenStreetMap (попытка {attempt + 1}/{retries})...")
+            
+            data = urllib.parse.urlencode({"data": OVERPASS_QUERY}).encode("utf-8")
+            req = urllib.request.Request(OVERPASS_URL, data=data)
+            req.add_header("User-Agent", "OzonPVZHRBot/1.0")
+            
+            with urllib.request.urlopen(req, timeout=300) as resp:
+                result = json.loads(resp.read().decode("utf-8"))
+            
+            return result.get("elements", [])
+        except Exception as e:
+            print(f"⚠️  Попытка {attempt + 1} не удалась: {e}")
+            if attempt < retries - 1:
+                print(f"   Ждём 5 секунд и пробуем снова...")
+                time.sleep(5)
+            else:
+                raise
 
 
 def extract_address(tags):
@@ -101,12 +105,20 @@ def main():
     print()
     
     # Получаем данные из OSM
-    elements = fetch_from_overpass()
+    try:
+        elements = fetch_from_overpass(retries=3)
+    except Exception as e:
+        print(f"❌ Не удалось получить данные из OpenStreetMap: {e}")
+        print()
+        print("💡 Альтернатива: используйте данные из файла data/pvz_sverdlovsk.json")
+        print("   (90+ точек, загружены ранее)")
+        return
+    
     print(f"✅ Найдено элементов в OSM: {len(elements)}")
     
     if not elements:
         print("⚠️  В OpenStreetMap не найдено ПВЗ Ozon для Свердловской области.")
-        print("   Попробуйте альтернативный источник данных.")
+        print("   Используйте данные из файла data/pvz_sverdlovsk.json")
         return
     
     # Обрабатываем
@@ -115,6 +127,7 @@ def main():
     
     if not pvz_list:
         print("⚠️  Не удалось извлечь адреса из найденных элементов.")
+        print("   Используйте данные из файла data/pvz_sverdlovsk.json")
         return
     
     # Сортируем по городу, затем по адресу
