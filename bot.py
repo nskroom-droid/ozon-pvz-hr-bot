@@ -24,6 +24,7 @@ from database import (
     add_pvz, close_vacancy, count_applications, count_pvz, count_pvz_seekers,
     count_vacancies, create_application, create_pvz_seeker, create_vacancy,
     get_active_vacancies, get_application, get_applications, get_cities,
+    get_vacancies_by_city,
     get_pvz, get_pvz_seekers, get_user, get_user_applications,
     get_user_pvz_seekers, get_vacancies_by_pvz, get_vacancy, has_applied,
     init_db, set_application_status, set_pvz_seeker_status, set_user_role,
@@ -570,9 +571,27 @@ async def pvz_address(message: Message, state: FSMContext):
 @router.callback_query(F.data.startswith("jcity:"))
 async def job_city(callback: CallbackQuery):
     city = callback.data.split(":", 1)[1]
+    vacancies = get_vacancies_by_city(city)
+
+    if not vacancies:
+        await callback.message.edit_text(
+            f"📍 <b>{city}</b>\n\n"
+            f"😔 Активных вакансий пока нет.\n"
+            f"Загляните позже — новые появляются здесь сразу.",
+            reply_markup=kb.back_kb("back:jcities", "◀️ Другой город"),
+            parse_mode="HTML",
+        )
+        await callback.answer()
+        return
+
+    lines = [f"📍 <b>{city}</b>", f"💼 Активных вакансий: <b>{len(vacancies)}</b>", ""]
+    for i, v in enumerate(vacancies[:20], 1):
+        lines.append(texts.vacancy_list_item(v, i))
+        lines.append("")
+
     await callback.message.edit_text(
-        f"📍 <b>{city}</b>\n\nВыберите ПВЗ:",
-        reply_markup=kb.pvz_kb(city, "jpvz", "back:jcities"),
+        "\n".join(lines).strip(),
+        reply_markup=kb.city_vacancies_kb(city),
         parse_mode="HTML",
     )
     await callback.answer()
