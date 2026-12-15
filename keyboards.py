@@ -5,7 +5,7 @@ from aiogram.types import (
 
 from database import (
     get_cities, get_pvz_by_city, get_seeker_cities, get_vacancies_by_city,
-    get_vacancies_by_pvz, get_districts, get_pvz_by_district, load_districts,
+    get_vacancies_by_pvz,
 )
 
 
@@ -117,31 +117,6 @@ def confirm_delete_kb(sid: int) -> InlineKeyboardMarkup:
     ])
 
 
-def districts_kb(prefix: str, back: str, city: str = None,
-                 back_text: str = "◀️ Назад") -> InlineKeyboardMarkup:
-    """Районы с микрорайонами в скобках — по кнопке на район."""
-    rows = []
-    for d in load_districts():
-        micro = ", ".join(d["microdistricts"])
-        rows.append([InlineKeyboardButton(
-            text=f"🏙 {d['name']} ({micro})",
-            callback_data=f"{prefix}:{d['name']}",
-        )])
-    rows.append([InlineKeyboardButton(text=back_text, callback_data=back)])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
-def district_pvz_kb(city: str, district: str, prefix: str,
-                    back: str) -> InlineKeyboardMarkup:
-    """ПВЗ внутри выбранного района."""
-    rows = [
-        [InlineKeyboardButton(text=f"📍 {p['address']}", callback_data=f"{prefix}:{p['id']}")]
-        for p in get_pvz_by_district(city, district)
-    ]
-    rows.append([InlineKeyboardButton(text="◀️ Назад", callback_data=back)])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
 def pvz_kb(city: str, prefix: str, back: str,
            back_text: str = "◀️ Сменить город") -> InlineKeyboardMarkup:
     rows = [
@@ -247,8 +222,8 @@ def citizenship_kb() -> InlineKeyboardMarkup:
 
 def shifts_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🕘 с 9:00 до 21:00", callback_data="sh:9-21")],
-        [InlineKeyboardButton(text="🕙 с 10:00 до 22:00", callback_data="sh:10-22")],
+        [InlineKeyboardButton(text="☀️ Дневные", callback_data="sh:day")],
+        [InlineKeyboardButton(text="🌙 Ночные", callback_data="sh:night")],
         [InlineKeyboardButton(text="🔄 Любые", callback_data="sh:any")],
     ])
 
@@ -266,7 +241,6 @@ def term_kb() -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="📅 На 1 день (замена)", callback_data="term:day")],
         [InlineKeyboardButton(text="📅 На 2 дня (замена)", callback_data="term:two")],
         [InlineKeyboardButton(text="📆 Постоянно", callback_data="term:long")],
-        [InlineKeyboardButton(text="🚨 Выйду срочно на подмену", callback_data="term:urgent")],
     ])
 
 
