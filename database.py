@@ -213,6 +213,17 @@ def get_vacancies_by_pvz(pvz_id: int):
         ))
 
 
+def get_vacancies_by_city(city: str):
+    """Все активные вакансии города, новые сверху."""
+    with db() as conn:
+        return _rows(conn.execute(
+            "SELECT v.*, p.city, p.address FROM vacancies v "
+            "JOIN pvz_points p ON v.pvz_id = p.id "
+            "WHERE p.city = ? AND v.is_active = 1 "
+            "ORDER BY v.created_at DESC", (city,)
+        ))
+
+
 def get_active_vacancies(limit: int = 50):
     with db() as conn:
         return _rows(conn.execute(
