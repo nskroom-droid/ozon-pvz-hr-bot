@@ -26,6 +26,7 @@ from database import (
     get_active_vacancies, get_application, get_applications, get_cities,
     get_vacancies_by_city,
     get_pvz, get_pvz_seeker, get_pvz_seekers, get_pvz_seekers_by_city,
+    get_vacancy_owner,
     get_seeker_cities, get_user, get_user_applications,
     get_user_pvz_seekers, get_vacancies_by_pvz, get_vacancy, has_applied,
     delete_pvz_seeker, init_db, set_application_status, set_pvz_seeker_status,
@@ -640,6 +641,7 @@ async def vac_contact_phone(message: Message, state: FSMContext):
             description=data.get("description"),
             contact_name=data.get("contact_name"),
             contact_phone=data.get("contact_phone"),
+            owner_id=message.from_user.id,
         )
     except Exception as e:
         logger.exception("Ошибка создания вакансии")
@@ -820,6 +822,24 @@ async def finish_application(message: Message, state: FSMContext, user, cover):
         reply_markup=kb.main_menu(role_of(user.id)),
         parse_mode="HTML",
     )
+    # Уведомляем работодателя в личку
+    owner_id = get_vacancy_owner(vid)
+    if owner_id:
+        try:
+            await message.bot.send_message(
+                owner_id,
+                f"🔔 <b>Новый отклик на вакансию</b>\n\n"
+                f"💼 {vacancy['title']}\n"
+                f"📍 {vacancy['address']}, {vacancy['city']}\n\n"
+                f"👤 <b>{user.first_name}</b>"
+                f"{' (@' + user.username + ')' if user.username else ''}\n"
+                f"💬 {cover or '—'}\n\n"
+                f"Открыть отклики: «📋 Мои вакансии» → «👥 Отклики».",
+                parse_mode="HTML",
+            )
+        except Exception as e:
+            logger.warning("Не удалось уведомить работодателя %s: %s", owner_id, e)
+
     await notify_group(
         message.bot,
         f"🔔 <b>Новый отклик</b>\n\n"
@@ -1069,10 +1089,26 @@ async def admin_close_vacancy(callback: CallbackQuery):
 @router.callback_query(F.data.startswith("sk:"))
 async def admin_seeker_status(callback: CallbackQuery):
     _, status, sid = callback.data.split(":")
-    set_pvz_seeker_status(int(sid), status)
+    sid = int(sid)
+    seeker = get_pvz_seeker(sid)
+    set_pvz_seeker_status(sid, status)
     label = texts.STATUS.get(status, status)
     await callback.message.edit_text(f"Анкета: {label}")
     await callback.answer("Готово")
+
+    # Уведомляем соискателя о смене статуса анкеты
+    if seeker:
+        try:
+            await callback.bot.send_message(
+                seeker["user_id"],
+                f"📢 <b>Статус вашей анкеты обновлён</b>\n\n"
+                f"👤 {seeker['name']}\n"
+                f"🏙 {seeker.get('city') or '—'}\n"
+                f"Статус: <b>{label}</b>",
+                parse_mode="HTML",
+            )
+        except Exception as e:
+            logger.warning("Не удалось уведомить соискателя об анкете: %s", e)
 
 
 # ==================== ЗАПУСК ====================
