@@ -1,8 +1,10 @@
 """Ozon ПВЗ HR Bot — точка входа."""
 import asyncio
 import logging
-from aiogram import Bot, Dispatcher
+from aiogram import Bot, Dispatcher, F
+from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.types import Message
 
 from config import BOT_TOKEN, ADMIN_IDS, GROUP_CHAT_ID
 from database import init_db
@@ -21,7 +23,6 @@ async def on_startup(bot: Bot):
     init_db()
     logger.info("База данных инициализирована")
 
-    # Загрузка ПВЗ из JSON при первом запуске
     try:
         from data_loader import load_pvz_from_json
         load_pvz_from_json()
@@ -51,18 +52,38 @@ async def main():
     bot = Bot(token=BOT_TOKEN)
     dp = Dispatcher(storage=MemoryStorage())
 
-    # Регистрация роутеров
+    # Порядок важен: admin раньше applicant,
+    # иначе applicant перехватит city_/pvz_ callback'и админа
     dp.include_router(common.router)
-    dp.include_router(applicant.router)
     dp.include_router(admin.router)
+    dp.include_router(applicant.router)
 
-    # Регистрация хендлеров текстовых кнопок
-    @dp.message(lambda m: m.text == "🔍 Найти работу")
-    async def btn_find_job(message):
-        await applicant.handle_find_job(message)
+    # === Кнопки главного меню (админ) ===
 
-    @dp.message(lambda m: m.text == "📄 Мои отклики")
-    async def btn_my_applications(message):
+    @dp.message(F.text == "➕ Создать вакансию")
+    async def btn_create_vacancy(message: Message, state: FSMContext):
+        await admin.handle_create_vacancy(message, state)
+
+    @dp.message(F.text == "📋 Мои вакансии")
+    async def btn_my_vacancies(message: Message):
+        await admin.handle_my_vacancies(message)
+
+    @dp.message(F.text == "📊 Статистика")
+    async def btn_stats(message: Message):
+        await admin.handle_stats(message)
+
+    @dp.message(F.text == "📍 Добавить ПВЗ")
+    async def btn_add_pvz(message: Message, state: FSMContext):
+        await admin.handle_add_pvz(message, state)
+
+    # === Кнопки главного меню (соискатель) ===
+
+    @dp.message(F.text == "🔍 Найти работу")
+    async def btn_find_job(message: Message, state: FSMContext):
+        await applicant.handle_find_job(message, state)
+
+    @dp.message(F.text == "📄 Мои отклики")
+    async def btn_my_applications(message: Message):
         from database import get_user_applications
         apps = get_user_applications(message.from_user.id)
         if not apps:
@@ -79,8 +100,8 @@ async def main():
             text += f"{status} <b>{app['title']}</b>{salary}\n   📍 {app['address']}, {app['city']}\n\n"
         await message.answer(text, parse_mode="HTML")
 
-    @dp.message(lambda m: m.text == "👤 Мой профиль")
-    async def btn_my_profile(message):
+    @dp.message(F.text == "👤 Мой профиль")
+    async def btn_my_profile(message: Message):
         from database import get_user
         user = get_user(message.from_user.id)
         if user:
@@ -93,22 +114,6 @@ async def main():
                 f"📅 Регистрация: {user['created_at']}\n"
             )
             await message.answer(text, parse_mode="HTML")
-
-    @dp.message(lambda m: m.text == "📋 Мои вакансии")
-    async def btn_my_vacancies(message):
-        await admin.handle_my_vacancies(message)
-
-    @dp.message(lambda m: m.text == "➕ Создать вакансию")
-    async def btn_create_vacancy(message, state):
-        await admin.handle_create_vacancy(message, state)
-
-    @dp.message(lambda m: m.text == "📊 Статистика")
-    async def btn_stats(message):
-        await admin.handle_stats(message)
-
-    @dp.message(lambda m: m.text == "📍 Добавить ПВЗ")
-    async def btn_add_pvz(message, state):
-        await admin.handle_add_pvz(message, state)
 
     dp.startup.register(on_startup)
     dp.shutdown.register(on_shutdown)
