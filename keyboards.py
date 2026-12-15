@@ -6,125 +6,110 @@ from aiogram.types import (
 from database import get_all_cities, get_pvz_by_city, get_vacancies_by_pvz
 
 
-def main_menu_keyboard(role):
-    """Главное меню в зависимости от роли."""
+def main_menu(role):
     if role == 'admin':
-        buttons = [
-            [KeyboardButton(text="📋 Мои вакансии")],
+        rows = [
             [KeyboardButton(text="➕ Создать вакансию")],
+            [KeyboardButton(text="📋 Мои вакансии")],
             [KeyboardButton(text="📊 Статистика")],
             [KeyboardButton(text="📍 Добавить ПВЗ")],
         ]
     else:
-        buttons = [
+        rows = [
             [KeyboardButton(text="🔍 Найти работу")],
             [KeyboardButton(text="📄 Мои отклики")],
             [KeyboardButton(text="👤 Мой профиль")],
         ]
-    return ReplyKeyboardMarkup(keyboard=buttons, resize_keyboard=True)
+    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
 
-def role_selection_keyboard():
-    """Выбор роли при регистрации."""
+def role_kb():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🔍 Ищу работу (соискатель)", callback_data="role_applicant")],
-        [InlineKeyboardButton(text="💼 Я работодатель (админ)", callback_data="role_admin")],
+        [InlineKeyboardButton(text="🔍 Ищу работу", callback_data="role_applicant")],
+        [InlineKeyboardButton(text="💼 Я работодатель", callback_data="role_admin")],
     ])
 
 
-def city_selection_keyboard():
-    """Выбор города."""
+def cities_kb(prefix="city"):
     cities = get_all_cities()
-    buttons = []
-    row = []
-    for i, city in enumerate(cities):
-        row.append(InlineKeyboardButton(text=city, callback_data=f"city_{city}"))
+    rows, row = [], []
+    for c in cities:
+        row.append(InlineKeyboardButton(text=c, callback_data=f"{prefix}_{c}"))
         if len(row) == 2:
-            buttons.append(row)
+            rows.append(row)
             row = []
     if row:
-        buttons.append(row)
-    buttons.append([InlineKeyboardButton(text="◀️ Назад", callback_data="back_to_menu")])
-    return InlineKeyboardMarkup(inline_keyboard=buttons)
+        rows.append(row)
+    rows.append([InlineKeyboardButton(text="◀️ В меню", callback_data="to_menu")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def pvz_selection_keyboard(city):
-    """Выбор ПВЗ в городе."""
-    pvz_list = get_pvz_by_city(city)
-    buttons = []
-    for pvz in pvz_list:
-        address = pvz.get('address', 'Адрес не указан')
-        buttons.append([InlineKeyboardButton(
-            text=f"📍 {address}",
-            callback_data=f"pvz_{pvz['id']}"
+def pvz_kb(city, prefix="pvz"):
+    items = get_pvz_by_city(city)
+    rows = []
+    for p in items:
+        rows.append([InlineKeyboardButton(
+            text=f"📍 {p['address']}",
+            callback_data=f"{prefix}_{p['id']}"
         )])
-    buttons.append([InlineKeyboardButton(text="◀️ Сменить город", callback_data="back_to_cities")])
-    return InlineKeyboardMarkup(inline_keyboard=buttons)
+    rows.append([InlineKeyboardButton(text="◀️ Сменить город", callback_data="back_cities")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def vacancy_list_keyboard(pvz_id):
-    """Список вакансий в ПВЗ."""
-    vacancies = get_vacancies_by_pvz(pvz_id)
-    buttons = []
-    for v in vacancies:
-        salary = ""
+def vacancies_kb(pvz_id):
+    items = get_vacancies_by_pvz(pvz_id)
+    rows = []
+    for v in items:
+        sal = ""
         if v['salary_from'] and v['salary_to']:
-            salary = f" | {v['salary_from']}–{v['salary_to']}₽"
+            sal = f" · {v['salary_from']}–{v['salary_to']}₽"
         elif v['salary_from']:
-            salary = f" | от {v['salary_from']}₽"
-        buttons.append([InlineKeyboardButton(
-            text=f"💼 {v['title']}{salary}",
-            callback_data=f"vacancy_{v['id']}"
+            sal = f" · от {v['salary_from']}₽"
+        rows.append([InlineKeyboardButton(
+            text=f"💼 {v['title']}{sal}",
+            callback_data=f"vac_{v['id']}"
         )])
-    buttons.append([InlineKeyboardButton(text="◀️ К списку ПВЗ", callback_data="back_to_pvz")])
-    return InlineKeyboardMarkup(inline_keyboard=buttons)
+    rows.append([InlineKeyboardButton(text="◀️ К ПВЗ", callback_data="back_pvz")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def vacancy_actions_keyboard(vacancy_id, has_applied=False):
-    """Действия с вакансией."""
-    buttons = []
-    if not has_applied:
-        buttons.append([InlineKeyboardButton(text="✅ Откликнуться", callback_data=f"apply_{vacancy_id}")])
+def vacancy_card_kb(vid, applied=False):
+    rows = []
+    if applied:
+        rows.append([InlineKeyboardButton(text="✅ Вы уже откликнулись", callback_data="noop")])
     else:
-        buttons.append([InlineKeyboardButton(text="✅ Вы уже откликнулись", callback_data="already_applied")])
-    buttons.append([InlineKeyboardButton(text="◀️ К вакансиям", callback_data=f"back_to_vacancies_{vacancy_id}")])
-    return InlineKeyboardMarkup(inline_keyboard=buttons)
+        rows.append([InlineKeyboardButton(text="✅ Откликнуться", callback_data=f"apply_{vid}")])
+    rows.append([InlineKeyboardButton(text="◀️ Назад", callback_data="back_vacs")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def admin_vacancy_actions_keyboard(vacancy_id):
-    """Действия админа с вакансией."""
+def admin_vacancy_kb(vid):
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="👥 Отклики", callback_data=f"admin_apps_{vacancy_id}")],
-        [InlineKeyboardButton(text="🚫 Закрыть вакансию", callback_data=f"admin_close_{vacancy_id}")],
+        [InlineKeyboardButton(text="👥 Отклики", callback_data=f"apps_{vid}")],
+        [InlineKeyboardButton(text="🚫 Закрыть вакансию", callback_data=f"close_{vid}")],
     ])
 
 
-def application_status_keyboard(app_id):
-    """Управление статусом отклика (для админа)."""
+def app_status_kb(aid):
     return InlineKeyboardMarkup(inline_keyboard=[
         [
-            InlineKeyboardButton(text="✅ Принять", callback_data=f"status_accepted_{app_id}"),
-            InlineKeyboardButton(text="❌ Отклонить", callback_data=f"status_rejected_{app_id}"),
+            InlineKeyboardButton(text="✅ Принять", callback_data=f"st_accepted_{aid}"),
+            InlineKeyboardButton(text="❌ Отклонить", callback_data=f"st_rejected_{aid}"),
         ],
-        [InlineKeyboardButton(text="👁 Рассмотрено", callback_data=f"status_reviewed_{app_id}")],
+        [InlineKeyboardButton(text="👁 Рассмотрено", callback_data=f"st_reviewed_{aid}")],
     ])
 
 
-def confirm_keyboard(action):
-    """Подтверждение действия."""
+def schedule_kb():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [
-            InlineKeyboardButton(text="✅ Да", callback_data=f"confirm_{action}"),
-            InlineKeyboardButton(text="❌ Нет", callback_data="cancel"),
-        ]
+        [InlineKeyboardButton(text="2/2", callback_data="sch_2/2")],
+        [InlineKeyboardButton(text="5/2", callback_data="sch_5/2")],
+        [InlineKeyboardButton(text="1/1 сменный", callback_data="sch_1/1")],
+        [InlineKeyboardButton(text="Гибкий", callback_data="sch_Гибкий")],
     ])
 
 
-def schedule_keyboard():
-    """Выбор графика работы."""
+def skip_kb():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="2/2", callback_data="schedule_2/2")],
-        [InlineKeyboardButton(text="5/2", callback_data="schedule_5/2")],
-        [InlineKeyboardButton(text="1/1 (сменный)", callback_data="schedule_1/1")],
-        [InlineKeyboardButton(text="Гибкий", callback_data="schedule_flexible")],
+        [InlineKeyboardButton(text="⏭ Пропустить", callback_data="skip")],
     ])
