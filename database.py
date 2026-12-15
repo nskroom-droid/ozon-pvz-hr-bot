@@ -319,7 +319,8 @@ def create_pvz_seeker(user_id: int, name: str, phone: str, birth_date=None,
 def get_pvz_seekers(limit: int = 50):
     with db() as conn:
         return _rows(conn.execute(
-            "SELECT * FROM pvz_seekers ORDER BY created_at DESC LIMIT ?", (limit,)
+            "SELECT * FROM pvz_seekers WHERE status != 'deleted' "
+            "ORDER BY created_at DESC LIMIT ?", (limit,)
         ))
 
 
@@ -335,6 +336,41 @@ def set_pvz_seeker_status(sid: int, status: str):
         conn.execute("UPDATE pvz_seekers SET status = ? WHERE id = ?", (status, sid))
 
 
+def get_pvz_seekers_by_city(city: str):
+    """Активные анкеты города, новые сверху."""
+    with db() as conn:
+        return _rows(conn.execute(
+            "SELECT * FROM pvz_seekers WHERE city = ? AND status != 'deleted' "
+            "ORDER BY created_at DESC", (city,)
+        ))
+
+
+def get_seeker_cities():
+    """Города, в которых есть анкеты."""
+    with db() as conn:
+        return [r["city"] for r in conn.execute(
+            "SELECT DISTINCT city FROM pvz_seekers "
+            "WHERE city IS NOT NULL AND city != '' AND status != 'deleted' "
+            "ORDER BY city"
+        )]
+
+
+def get_pvz_seeker(sid: int):
+    with db() as conn:
+        return _row(conn.execute("SELECT * FROM pvz_seekers WHERE id = ?", (sid,)))
+
+
+def delete_pvz_seeker(sid: int, user_id: int) -> bool:
+    """Удаляет анкету, только если она принадлежит этому пользователю."""
+    with db() as conn:
+        cur = conn.execute(
+            "DELETE FROM pvz_seekers WHERE id = ? AND user_id = ?", (sid, user_id)
+        )
+        return cur.rowcount > 0
+
+
 def count_pvz_seekers() -> int:
     with db() as conn:
-        return conn.execute("SELECT COUNT(*) FROM pvz_seekers").fetchone()[0]
+        return conn.execute(
+            "SELECT COUNT(*) FROM pvz_seekers WHERE status != 'deleted'"
+        ).fetchone()[0]
