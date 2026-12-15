@@ -200,20 +200,8 @@ def districts_for_microdistrict(micro: str):
 
 
 def get_districts(city: str = None):
-    """Районы, в которых есть активные ПВЗ."""
-    with db() as conn:
-        if city:
-            rows = conn.execute(
-                "SELECT DISTINCT district FROM pvz_points "
-                "WHERE is_active = 1 AND city = ? AND district IS NOT NULL "
-                "ORDER BY district", (city,)
-            )
-        else:
-            rows = conn.execute(
-                "SELECT DISTINCT district FROM pvz_points "
-                "WHERE is_active = 1 AND district IS NOT NULL ORDER BY district"
-            )
-        return [r["district"] for r in rows]
+    """Все районы из справочника — показываются всегда, даже без ПВЗ."""
+    return district_names()
 
 
 def get_pvz_by_district(city: str, district: str):
