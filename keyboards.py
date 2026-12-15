@@ -12,13 +12,16 @@ def main_menu(role):
             [KeyboardButton(text="➕ Создать вакансию")],
             [KeyboardButton(text="📋 Мои вакансии")],
             [KeyboardButton(text="📊 Статистика")],
+            [KeyboardButton(text="🏪 Анкеты ПВЗ")],
             [KeyboardButton(text="📝 Анкеты соискателей")],
             [KeyboardButton(text="📍 Добавить ПВЗ")],
         ]
     else:
         rows = [
             [KeyboardButton(text="🔍 Найти работу")],
+            [KeyboardButton(text="🏪 Ищу работу в ПВЗ")],
             [KeyboardButton(text="📝 Оставить анкету")],
+            [KeyboardButton(text="📋 Мои анкеты ПВЗ")],
             [KeyboardButton(text="📋 Мои анкеты")],
             [KeyboardButton(text="📄 Мои отклики")],
             [KeyboardButton(text="👤 Мой профиль")],
@@ -144,4 +147,40 @@ def seeker_status_kb(sid):
             InlineKeyboardButton(text="❌ Отклонить", callback_data=f"sk_rejected_{sid}"),
         ],
         [InlineKeyboardButton(text="👁 Рассмотрена", callback_data=f"sk_reviewed_{sid}")],
+    ])
+
+
+def experience_kb():
+    """Опыт работы."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✅ Есть опыт", callback_data="exp_yes")],
+        [InlineKeyboardButton(text="❌ Нет опыта", callback_data="exp_no")],
+    ])
+
+
+def citizenship_kb():
+    """Гражданство."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🇷🇺 РФ", callback_data="cit_rf")],
+        [InlineKeyboardButton(text="🌍 Другое", callback_data="cit_other")],
+    ])
+
+
+def shifts_kb():
+    """Смены."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="☀️ Дневные", callback_data="sh_day")],
+        [InlineKeyboardButton(text="🌙 Ночные", callback_data="sh_night")],
+        [InlineKeyboardButton(text="🔄 Любые", callback_data="sh_any")],
+    ])
+
+
+def pvz_seeker_status_kb(sid):
+    """Статус анкеты ПВЗ (для админа)."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="✅ Принять", callback_data=f"psk_accepted_{sid}"),
+            InlineKeyboardButton(text="❌ Отклонить", callback_data=f"psk_rejected_{sid}"),
+        ],
+        [InlineKeyboardButton(text="👁 Рассмотрена", callback_data=f"psk_reviewed_{sid}")],
     ])
