@@ -3,7 +3,7 @@ from aiogram.types import (
     InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup,
 )
 
-from database import get_cities, get_pvz_by_city, get_vacancies_by_pvz
+from database import get_cities, get_pvz_by_city, get_vacancies_by_city, get_vacancies_by_pvz
 
 
 # ==================== ГЛАВНОЕ МЕНЮ ====================
@@ -86,6 +86,22 @@ def pvz_kb(city: str, prefix: str, back: str) -> InlineKeyboardMarkup:
         for p in get_pvz_by_city(city)
     ]
     rows.append([InlineKeyboardButton(text="◀️ Сменить город", callback_data=back)])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def city_vacancies_kb(city: str) -> InlineKeyboardMarkup:
+    """Все вакансии города — по одной кнопке на вакансию."""
+    rows = []
+    for v in get_vacancies_by_city(city):
+        salary = ""
+        if v["salary_from"] and v["salary_to"]:
+            salary = f" · {v['salary_from']}–{v['salary_to']}₽"
+        elif v["salary_from"]:
+            salary = f" · от {v['salary_from']}₽"
+        rows.append([InlineKeyboardButton(
+            text=f"💼 {v['title']}{salary}", callback_data=f"vac:{v['id']}"
+        )])
+    rows.append([InlineKeyboardButton(text="◀️ Сменить город", callback_data="back:jcities")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
