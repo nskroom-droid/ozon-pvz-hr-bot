@@ -139,7 +139,7 @@ def city_vacancies_kb(city: str) -> InlineKeyboardMarkup:
         rows.append([InlineKeyboardButton(
             text=f"💼 {v['title']}{salary}", callback_data=f"vac:{v['id']}"
         )])
-    rows.append([InlineKeyboardButton(text="◀️ Сменить город", callback_data="back:jcities")])
+    rows.append([InlineKeyboardButton(text="◀️ Назад", callback_data="back:jcities")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -177,6 +177,13 @@ def vacancy_card_kb(vid: int, applied: bool) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         row,
         [InlineKeyboardButton(text="◀️ К вакансиям", callback_data="back:vacs")],
+    ])
+
+
+def vacancy_open_kb(vid: int) -> InlineKeyboardMarkup:
+    """Кнопка «Открыть» под карточкой вакансии в списке."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="👁 Открыть вакансию", callback_data=f"vac:{vid}")],
     ])
 
 
