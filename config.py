@@ -1,16 +1,18 @@
-"""Конфигурация бота."""
+"""Конфигурация приложения."""
 import os
 from dotenv import load_dotenv
 
 load_dotenv()
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
+BOT_TOKEN: str = os.getenv("BOT_TOKEN", "")
 
-_admin_raw = os.getenv("ADMIN_IDS", "")
-ADMIN_IDS = [int(x.strip()) for x in _admin_raw.split(",") if x.strip().isdigit()]
+ADMIN_IDS: list[int] = [
+    int(x.strip()) for x in os.getenv("ADMIN_IDS", "").split(",")
+    if x.strip().lstrip("-").isdigit()
+]
 
-_group_raw = os.getenv("GROUP_CHAT_ID", "").strip()
-GROUP_CHAT_ID = int(_group_raw) if _group_raw.lstrip("-").isdigit() else None
+_group = os.getenv("GROUP_CHAT_ID", "").strip()
+GROUP_CHAT_ID: int | None = int(_group) if _group.lstrip("-").isdigit() else None
 
-DATABASE_PATH = os.getenv("DATABASE_PATH", "data/bot.db")
-PVZ_DATA_PATH = os.getenv("PVZ_DATA_PATH", "data/pvz_sverdlovsk.json")
+DATABASE_PATH: str = os.getenv("DATABASE_PATH", "data/bot.db")
+PVZ_DATA_PATH: str = os.getenv("PVZ_DATA_PATH", "data/pvz_sverdlovsk.json")
