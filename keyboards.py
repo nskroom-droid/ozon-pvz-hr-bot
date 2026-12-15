@@ -222,8 +222,8 @@ def citizenship_kb() -> InlineKeyboardMarkup:
 
 def shifts_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="☀️ Дневные", callback_data="sh:day")],
-        [InlineKeyboardButton(text="🌙 Ночные", callback_data="sh:night")],
+        [InlineKeyboardButton(text="🕘 с 9:00 до 21:00", callback_data="sh:9-21")],
+        [InlineKeyboardButton(text="🕙 с 10:00 до 22:00", callback_data="sh:10-22")],
         [InlineKeyboardButton(text="🔄 Любые", callback_data="sh:any")],
     ])
 
@@ -241,6 +241,7 @@ def term_kb() -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="📅 На 1 день (замена)", callback_data="term:day")],
         [InlineKeyboardButton(text="📅 На 2 дня (замена)", callback_data="term:two")],
         [InlineKeyboardButton(text="📆 Постоянно", callback_data="term:long")],
+        [InlineKeyboardButton(text="🚨 Выйду срочно на подмену", callback_data="term:urgent")],
     ])
 
 
