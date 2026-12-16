@@ -327,16 +327,6 @@ async def menu_employer_apps(message: Message, state: FSMContext):
     )
 
     for vid, items in groups.items():
-        first = items[0]
-        title = first.get("title") or "Вакансия"
-        md = first.get("vac_md")
-        addr = first.get("address")
-        place = f"🏘 {md}" if md else (f"📍 {addr}" if addr else "📍 Екатеринбург")
-        await message.answer(
-            f"💼 <b>{title}</b>\n{place}\n"
-            f"👥 Откликов: <b>{len(items)}</b>",
-            parse_mode="HTML",
-        )
         for a in items[:20]:
             await message.answer(
                 texts.application_card(a),
