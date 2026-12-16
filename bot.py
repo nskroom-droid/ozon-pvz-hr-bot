@@ -265,17 +265,21 @@ async def menu_pvz_seekers(message: Message, state: FSMContext):
     if not is_admin(message.from_user.id):
         await message.answer("⛔ Только для работодателей.")
         return
-    cities = get_seeker_cities()
-    if not cities:
+    seekers = get_pvz_seekers()
+    if not seekers:
         await message.answer("🏪 Анкет пока нет.")
         return
     await message.answer(
-        f"🏪 <b>Анкеты «Ищу работу в ПВЗ»</b>\n\n"
-        f"Городов с анкетами: <b>{len(cities)}</b>\n\n"
-        f"📍 Выберите город:",
-        reply_markup=kb.seeker_cities_kb(),
+        f"🏪 <b>Анкеты «Ищу работу в ПВЗ»</b>\n"
+        f"Всего: <b>{len(seekers)}</b> · новые сверху",
         parse_mode="HTML",
     )
+    for i, s in enumerate(seekers[:20], 1):
+        await message.answer(
+            texts.seeker_list_item(s, i),
+            reply_markup=kb.seeker_open_kb(s["id"]) if hasattr(kb, "seeker_open_kb") else None,
+            parse_mode="HTML",
+        )
 
 
 @router.callback_query(F.data.startswith("scity:"))
