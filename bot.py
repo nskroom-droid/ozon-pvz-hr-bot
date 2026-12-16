@@ -191,25 +191,22 @@ async def safe_edit(message: Message, text: str, reply_markup=None, parse_mode="
             pass
         await message.answer(text, reply_markup=reply_markup, parse_mode=parse_mode)
 
-async def send_vacancy_card(send, caption: str, reply_markup=None):
-    """Карточка вакансии с фото «ВАКАНСИЯ»; без файла — обычный текст.
-
-    send — вызываемая функция отправки (message.answer / callback.message.answer).
-    """
+async def send_vacancy_card(message: Message, caption: str, reply_markup=None):
+    """Карточка вакансии с фото «ВАКАНСИЯ»; без файла — обычный текст."""
     if VACANCY_PHOTO.exists():
         try:
-            await send(
-                caption,
+            await message.answer_photo(
+                FSInputFile(str(VACANCY_PHOTO)),
+                caption=caption,
                 reply_markup=reply_markup,
                 parse_mode="HTML",
-                photo=FSInputFile(str(VACANCY_PHOTO)),
             )
             return
         except Exception as exc:
             logger.warning("Фото вакансии не отправилось: %s", exc)
     else:
         logger.warning("Файл фото не найден: %s", VACANCY_PHOTO)
-    await send(caption, reply_markup=reply_markup, parse_mode="HTML")
+    await message.answer(caption, reply_markup=reply_markup, parse_mode="HTML")
 
 async def send_seeker_card(message: Message, text: str, reply_markup=None):
     """Карточка анкеты с фото «АНКЕТА»; без файла — обычный текст."""
@@ -605,7 +602,7 @@ async def _menu_add_pvz_disabled(message: Message, state: FSMContext):
 @router.message(F.text == kb.BTN_FIND_JOB)
 async def menu_find_job(message: Message, state: FSMContext):
     await state.clear()
-    await show_all_vacancies(message.answer, message.from_user.id)
+    await show_all_vacancies(message)
 
 
 @router.message(F.text == kb.BTN_SEEKER_FORM)
@@ -1051,8 +1048,10 @@ async def pvz_address(message: Message, state: FSMContext):
 
 # ==================== 4. СОСТОЯНИЯ: ПОИСК РАБОТЫ ====================
 
-async def show_all_vacancies(send, user_id: int):
+async def show_all_vacancies(message: Message):
     """Все активные вакансии Екатеринбурга, новые сверху."""
+    send = message.answer
+    user_id = message.from_user.id
     city = "Екатеринбург"
     vacancies = get_vacancies_by_city(city)
     if not vacancies:
@@ -1071,7 +1070,7 @@ async def show_all_vacancies(send, user_id: int):
     )
     for i, v in enumerate(vacancies[:20], 1):
         await send_vacancy_card(
-            send,
+            message,
             texts.vacancy_list_item(v, i),
             reply_markup=kb.vacancy_open_kb(
                 v["id"], has_applied(v["id"], user_id)
@@ -1107,7 +1106,7 @@ async def job_city(callback: CallbackQuery):
     # Каждая вакансия — отдельным сообщением
     for i, v in enumerate(vacancies[:20], 1):
         await send_vacancy_card(
-            callback.message.answer,
+            callback.message,
             texts.vacancy_list_item(v, i),
             reply_markup=kb.vacancy_open_kb(
                 v["id"], has_applied(v["id"], callback.from_user.id)
@@ -1149,7 +1148,7 @@ async def job_back_vacs(callback: CallbackQuery):
         await callback.message.delete()
     except Exception:
         pass
-    await show_all_vacancies(callback.message.answer, callback.from_user.id)
+    await show_all_vacancies(callback.message)
     await callback.answer()
 
 
