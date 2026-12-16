@@ -8,6 +8,7 @@
 """
 import asyncio
 import logging
+from pathlib import Path
 
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.types import BotCommand
@@ -68,6 +69,9 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+# Фото для карточек вакансий (файл лежит в репозитории)
+VACANCY_PHOTO = Path(__file__).parent / "assets" / "vacancy.jpg"
 
 router = Router()
 
@@ -1099,11 +1103,22 @@ async def job_vacancy(callback: CallbackQuery):
         await callback.answer("Вакансия не найдена", show_alert=True)
         return
     applied = has_applied(vid, callback.from_user.id)
-    await callback.message.edit_text(
-        texts.vacancy_card(vacancy),
-        reply_markup=kb.vacancy_card_kb(vid, applied),
-        parse_mode="HTML",
-    )
+    caption = texts.vacancy_card(vacancy)
+    markup = kb.vacancy_card_kb(vid, applied)
+    try:
+        await callback.message.delete()
+    except Exception:
+        pass
+    try:
+        await callback.message.answer_photo(
+            VACANCY_PHOTO,
+            caption=caption,
+            reply_markup=markup,
+            parse_mode="HTML",
+        )
+    except Exception:
+        logger.warning("Фото вакансии не отправилось, шлём текстом")
+        await callback.message.answer(caption, reply_markup=markup, parse_mode="HTML")
     await callback.answer()
 
 
