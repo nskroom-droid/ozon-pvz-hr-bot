@@ -21,15 +21,37 @@ import texts
 from config import ADMIN_IDS, BOT_TOKEN, GROUP_CHAT_ID
 from data_loader import load_pvz
 from database import (
-    add_pvz, close_vacancy, count_applications, count_pvz, count_pvz_seekers,
-    count_vacancies, create_application, create_pvz_seeker, create_vacancy,
-    get_active_vacancies, get_application, get_applications, get_cities,
+    add_pvz,
+    close_vacancy,
+    count_applications,
+    count_pvz,
+    count_pvz_seekers,
+    count_vacancies,
+    create_application,
+    create_pvz_seeker,
+    create_vacancy,
+    delete_pvz_seeker,
+    get_active_vacancies,
+    get_application,
+    get_applications,
+    get_cities,
+    get_pvz,
+    get_pvz_seeker,
+    get_pvz_seekers,
+    get_pvz_seekers_by_city,
+    get_seeker_cities,
+    get_user,
+    get_user_applications,
+    get_user_pvz_seekers,
     get_vacancies_by_city,
-    get_pvz, get_pvz_seeker, get_pvz_seekers, get_pvz_seekers_by_city,
+    get_vacancies_by_owner,
+    get_vacancies_by_pvz,
+    get_vacancy,
     get_vacancy_owner,
-    get_seeker_cities, get_user, get_user_applications,
-    get_user_pvz_seekers, get_vacancies_by_pvz, get_vacancy, has_applied,
-    delete_pvz_seeker, init_db, set_application_status, set_pvz_seeker_status,
+    has_applied,
+    init_db,
+    set_application_status,
+    set_pvz_seeker_status,
     set_user_role,
     upsert_user,
 )
@@ -201,7 +223,9 @@ async def menu_my_vacancies(message: Message, state: FSMContext):
     if not is_admin(message.from_user.id):
         await message.answer("⛔ Только для работодателей.")
         return
-    vacancies = get_active_vacancies()
+    vacancies = get_vacancies_by_owner(message.from_user.id)
+    if not vacancies:
+        vacancies = get_active_vacancies()
     if not vacancies:
         await message.answer("📋 Активных вакансий нет. Создайте через «➕ Создать вакансию».")
         return
@@ -209,7 +233,7 @@ async def menu_my_vacancies(message: Message, state: FSMContext):
     for v in vacancies[:20]:
         await message.answer(
             f"💼 <b>{v['title']}</b> · {texts.salary_range(v['salary_from'], v['salary_to'])}\n"
-            f"{vac_location(v)}, {v['city']}\n"
+            f"{vac_location(v)}, {v.get('city') or 'Екатеринбург'}\n"
             f"🕐 {v['schedule'] or '—'}",
             reply_markup=kb.admin_vacancy_kb(v["id"]),
             parse_mode="HTML",
