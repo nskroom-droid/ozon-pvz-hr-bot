@@ -338,6 +338,15 @@ def get_active_vacancies(limit: int = 50):
         ))
 
 
+def claim_orphan_vacancies(owner_id: int) -> int:
+    """Проставляет владельца вакансиям, созданным до появления owner_id."""
+    with db() as conn:
+        cur = conn.execute(
+            "UPDATE vacancies SET owner_id = ? WHERE owner_id IS NULL", (owner_id,)
+        )
+        return cur.rowcount
+
+
 def get_vacancies_by_owner(owner_id: int, limit: int = 50):
     """Вакансии конкретного работодателя, новые сверху."""
     with db() as conn:
@@ -425,7 +434,7 @@ def get_applications_by_owner(owner_id: int, limit: int = 50):
             "LEFT JOIN pvz_points p ON v.pvz_id = p.id "
             "LEFT JOIN users u ON a.user_id = u.telegram_id "
             "LEFT JOIN pvz_seekers s ON s.user_id = a.user_id "
-            "WHERE v.owner_id = ? OR v.owner_id IS NULL "
+            "WHERE v.owner_id = ? "
             "ORDER BY a.created_at DESC LIMIT ?", (owner_id, limit)
         ))
 
