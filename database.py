@@ -473,6 +473,16 @@ def delete_application(aid: int, user_id: int) -> bool:
         return cur.rowcount > 0
 
 
+def delete_application_by_owner(aid: int, owner_id: int) -> bool:
+    """Удаляет отклик, только если вакансия принадлежит этому работодателю."""
+    with db() as conn:
+        cur = conn.execute(
+            "DELETE FROM applications WHERE id = ? AND vacancy_id IN "
+            "(SELECT id FROM vacancies WHERE owner_id = ?)", (aid, owner_id)
+        )
+        return cur.rowcount > 0
+
+
 def set_application_status(aid: int, status: str) -> bool:
     with db() as conn:
         cur = conn.execute("UPDATE applications SET status = ? WHERE id = ?", (status, aid))
