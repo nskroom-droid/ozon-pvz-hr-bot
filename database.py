@@ -97,6 +97,7 @@ CREATE TABLE IF NOT EXISTS pvz_seekers (
     phone        TEXT NOT NULL,
     birth_date   TEXT,
     city         TEXT,
+    microdistrict TEXT,
     experience   TEXT,
     citizenship  TEXT,
     shifts       TEXT,
@@ -121,6 +122,9 @@ MIGRATIONS = {
         "contact_name": "TEXT",
         "contact_phone": "TEXT",
         "owner_id": "INTEGER",
+        "microdistrict": "TEXT",
+    },
+    "pvz_seekers": {
         "microdistrict": "TEXT",
     },
 }
@@ -423,15 +427,26 @@ def count_applications() -> int:
 
 def create_pvz_seeker(user_id: int, name: str, phone: str, birth_date=None,
                       city=None, experience=None, citizenship=None, shifts=None,
-                      salary_want=None, official=None, term=None, comment=None) -> int:
+                      salary_want=None, official=None, term=None, comment=None,
+                      microdistrict=None) -> int:
     with db() as conn:
-        cur = conn.execute(
-            "INSERT INTO pvz_seekers (user_id, name, phone, birth_date, city, experience, "
-            "citizenship, shifts, salary_want, official, term, comment) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (user_id, name, phone, birth_date, city, experience, citizenship,
-             shifts, salary_want, official, term, comment),
-        )
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(pvz_seekers)")}
+        if "microdistrict" in cols:
+            cur = conn.execute(
+                "INSERT INTO pvz_seekers (user_id, name, phone, birth_date, city, "
+                "microdistrict, experience, citizenship, shifts, salary_want, official, "
+                "term, comment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (user_id, name, phone, birth_date, city, microdistrict, experience,
+                 citizenship, shifts, salary_want, official, term, comment),
+            )
+        else:
+            cur = conn.execute(
+                "INSERT INTO pvz_seekers (user_id, name, phone, birth_date, city, experience, "
+                "citizenship, shifts, salary_want, official, term, comment) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (user_id, name, phone, birth_date, city, experience, citizenship,
+                 shifts, salary_want, official, term, comment),
+            )
         return cur.lastrowid
 
 
