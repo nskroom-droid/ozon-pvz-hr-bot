@@ -192,10 +192,15 @@ def vacancy_card_kb(vid: int, applied: bool) -> InlineKeyboardMarkup:
     ])
 
 
-def vacancy_open_kb(vid: int) -> InlineKeyboardMarkup:
-    """Кнопка «Открыть» под карточкой вакансии в списке."""
+def vacancy_open_kb(vid: int, applied: bool = False) -> InlineKeyboardMarkup:
+    """Кнопки под карточкой вакансии в списке: отклик + назад."""
+    if applied:
+        row = [InlineKeyboardButton(text="✅ Вы уже откликнулись", callback_data="noop")]
+    else:
+        row = [InlineKeyboardButton(text="✅ Откликнуться", callback_data=f"apply:{vid}")]
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="👁 Открыть вакансию", callback_data=f"vac:{vid}")],
+        row,
+        [InlineKeyboardButton(text="◀️ К вакансиям", callback_data="back:vacs")],
     ])
 
 
