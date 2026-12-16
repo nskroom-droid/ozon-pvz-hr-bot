@@ -1234,6 +1234,25 @@ async def vacancy_edit_schedule(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
 
 
+@router.message(VacancyEdit.value, F.contact)
+async def vacancy_edit_contact(message: Message, state: FSMContext):
+    """Кнопка «Отправить мой номер» — контакт приходит без текста."""
+    data = await state.get_data()
+    vid, field = data.get("edit_vid"), data.get("edit_field")
+    if not vid or field != "contact_phone":
+        await state.clear()
+        return
+    phone = message.contact.phone_number
+    await state.clear()
+    if update_vacancy(vid, message.from_user.id,
+                      contact_phone=normalize_phone(phone)):
+        await message.answer("✅ Телефон обновлён.",
+                             reply_markup=kb.main_menu("admin"))
+    else:
+        await message.answer("❌ Не удалось сохранить.",
+                             reply_markup=kb.main_menu("admin"))
+
+
 @router.message(VacancyEdit.value)
 async def vacancy_edit_value(message: Message, state: FSMContext):
     data = await state.get_data()
@@ -1244,6 +1263,9 @@ async def vacancy_edit_value(message: Message, state: FSMContext):
     text = (message.text or "").strip()
     if message.contact and message.contact.phone_number:
         text = message.contact.phone_number
+    if not text:
+        await message.answer("❌ Введите значение текстом или отправьте контакт.")
+        return
 
     if field == "title":
         if not 2 <= len(text) <= 100:
