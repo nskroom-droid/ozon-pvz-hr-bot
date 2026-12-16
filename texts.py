@@ -37,9 +37,10 @@ def created_at(value: str) -> str:
 
 def vacancy_list_item(v: dict, index: int) -> str:
     """Строка списка вакансий города."""
+    loc = v.get("microdistrict") or v.get("address") or "—"
     return (
         f"{index}. <b>{v['title']}</b>\n"
-        f"   📍 {v['address']}\n"
+        f"   📍 {loc}\n"
         f"   💰 {salary_range(v.get('salary_from'), v.get('salary_to'))} · "
         f"🕐 {v.get('schedule') or '—'}\n"
         f"   🗓 {created_at(v.get('created_at'))}"
@@ -51,7 +52,7 @@ def vacancy_card(v: dict) -> str:
     lines = [
         f"💼 <b>{v['title']}</b>",
         "",
-        f"📍 {v['address']}, {v['city']}",
+        f"📍 {v.get('microdistrict') or v.get('address') or '—'}, {v.get('city') or 'Екатеринбург'}",
         f"💰 {salary_range(v.get('salary_from'), v.get('salary_to'))}",
         f"🕐 {v.get('schedule') or '—'}",
         f"🗓 Опубликована: {created_at(v.get('created_at'))}",
