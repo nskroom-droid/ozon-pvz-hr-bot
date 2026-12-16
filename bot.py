@@ -72,6 +72,7 @@ logger = logging.getLogger(__name__)
 
 # Фото для карточек вакансий (файл лежит в репозитории)
 VACANCY_PHOTO = Path(__file__).parent / "assets" / "vacancy.jpg"
+SEEKER_PHOTO = Path(__file__).parent / "assets" / "anketa.jpg"
 
 router = Router()
 
@@ -189,6 +190,23 @@ async def safe_edit(message: Message, text: str, reply_markup=None, parse_mode="
         except Exception:
             pass
         await message.answer(text, reply_markup=reply_markup, parse_mode=parse_mode)
+
+async def send_seeker_card(message: Message, text: str, reply_markup=None):
+    """Карточка анкеты с фото «АНКЕТА»; без файла — обычный текст."""
+    if SEEKER_PHOTO.exists():
+        try:
+            await message.answer_photo(
+                FSInputFile(str(SEEKER_PHOTO)),
+                caption=text,
+                reply_markup=reply_markup,
+                parse_mode="HTML",
+            )
+            return
+        except Exception as exc:
+            logger.warning("Фото анкеты не отправилось: %s", exc)
+    else:
+        logger.warning("Файл фото анкеты не найден: %s", SEEKER_PHOTO)
+    await message.answer(text, reply_markup=reply_markup, parse_mode="HTML")
 
 async def notify_group(bot: Bot, text: str):
     if not GROUP_CHAT_ID:
@@ -384,10 +402,10 @@ async def menu_pvz_seekers(message: Message, state: FSMContext):
         parse_mode="HTML",
     )
     for i, s in enumerate(seekers[:20], 1):
-        await message.answer(
+        await send_seeker_card(
+            message,
             texts.seeker_list_item(s, i),
             reply_markup=kb.seeker_offer_kb(s["id"]),
-            parse_mode="HTML",
         )
 
 
@@ -1472,10 +1490,10 @@ async def finish_seeker(message: Message, state: FSMContext, user, comment):
         return
 
     card = texts.pvz_seeker_card(data)
-    await message.answer(
+    await send_seeker_card(
+        message,
         f"✅ <b>Анкета отправлена!</b>\n\n{card}\n\nНомер анкеты: {sid}",
         reply_markup=kb.main_menu(role_of(user.id)),
-        parse_mode="HTML",
     )
     await notify_group(
         message.bot,
