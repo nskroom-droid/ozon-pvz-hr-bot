@@ -139,6 +139,19 @@ def valid_phone(text: str) -> bool:
     return normalize_phone(text) is not None
 
 
+def normalize_name(text: str):
+    """Имя только на русском, без цифр. Возвращает очищенное имя или None."""
+    import re as _re
+    value = " ".join((text or "").split())
+    if not 2 <= len(value) <= 60:
+        return None
+    if not _re.fullmatch(r"[А-Яа-яЁё\- ]+", value):
+        return None
+    if not _re.search(r"[А-Яа-яЁё]", value):
+        return None
+    return value.title()
+
+
 def parse_birth_date(text: str):
     """Строгая проверка даты рождения ДД.ММ.ГГГГ. Возвращает строку или None."""
     import re as _re
@@ -1126,9 +1139,13 @@ async def finish_application(message: Message, state: FSMContext, user, cover):
 
 @router.message(SeekerForm.name)
 async def seeker_name(message: Message, state: FSMContext):
-    name = (message.text or "").strip()
-    if not 2 <= len(name) <= 60:
-        await message.answer("❌ Имя от 2 до 60 символов. Попробуйте ещё:")
+    name = normalize_name(message.text)
+    if not name:
+        await message.answer(
+            "❌ Имя только на русском, без цифр и символов.\n"
+            "<i>Например: Иван Петров</i>",
+            parse_mode="HTML",
+        )
         return
     await state.update_data(name=name)
     await state.set_state(SeekerForm.phone)
