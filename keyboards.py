@@ -62,6 +62,12 @@ def skip_kb() -> InlineKeyboardMarkup:
     ])
 
 
+def offer_skip_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⏭ Пропустить", callback_data="oskip")],
+    ])
+
+
 def back_kb(callback_data: str, text: str = "◀️ Назад") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=text, callback_data=callback_data)],
@@ -274,6 +280,13 @@ def districts_kb(prefix: str, back: str,
     ]
     rows.append([InlineKeyboardButton(text=back_text, callback_data=back)])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def seeker_offer_kb(sid: int) -> InlineKeyboardMarkup:
+    """Кнопка «Откликнуться» под анкетой соискателя."""
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="✉️ Откликнуться", callback_data=f"soffer:{sid}"),
+    ]])
 
 
 def district_microdistricts(district: str) -> list:
