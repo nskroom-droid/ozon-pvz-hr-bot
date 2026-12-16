@@ -276,6 +276,14 @@ def districts_kb(prefix: str, back: str,
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+def district_microdistricts(district: str) -> list:
+    """Список микрорайонов района по его имени."""
+    for d in _load_districts():
+        if d["name"] == district:
+            return list(d["microdistricts"])
+    return []
+
+
 def microdistricts_kb(prefix: str, back: str,
                       back_text: str = "◀️ Назад",
                       district: str | None = None) -> InlineKeyboardMarkup:
