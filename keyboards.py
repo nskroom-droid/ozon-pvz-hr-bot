@@ -41,7 +41,6 @@ def main_menu(role: str) -> ReplyKeyboardMarkup:
             [KeyboardButton(text=BTN_SEEKER_FORM)],
             [KeyboardButton(text=BTN_MY_SEEKER_FORMS)],
             [KeyboardButton(text=BTN_MY_APPLICATIONS)],
-            [KeyboardButton(text=BTN_PROFILE)],
             [KeyboardButton(text=BTN_SWITCH_ROLE)],
         ]
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
