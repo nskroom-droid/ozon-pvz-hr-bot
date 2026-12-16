@@ -138,6 +138,33 @@ def role_of(uid: int) -> str:
     return "admin" if is_admin(uid) else "applicant"
 
 
+def is_group(message_or_cb) -> bool:
+    """True, если сообщение/колбэк пришёл из группы или супергруппы."""
+    chat = getattr(message_or_cb, "chat", None)
+    if chat is None:
+        msg = getattr(message_or_cb, "message", None)
+        chat = getattr(msg, "chat", None)
+    return getattr(chat, "type", "private") in ("group", "supergroup")
+
+
+async def group_guard(event, state: FSMContext) -> bool:
+    """В группе бот не ведёт анкеты и формы — только подсказывает личку."""
+    if not is_group(event):
+        return False
+    await state.clear()
+    text = (
+        "👥 <b>В группе бот работает как справочник.</b>\n\n"
+        "Анкеты, вакансии и отклики — только в личном чате, "
+        "чтобы данные не путались между участниками.\n\n"
+        "👉 Напишите боту в личку: @ozon_pvz_hr_bot"
+    )
+    if isinstance(event, CallbackQuery):
+        await event.answer("Откройте бота в личке", show_alert=True)
+        return True
+    await event.answer(text, parse_mode="HTML")
+    return True
+
+
 def normalize_phone(text: str):
     """Приводит номер к +7XXXXXXXXXX. Возвращает None, если номер неверный."""
     digits = "".join(ch for ch in (text or "") if ch.isdigit())
@@ -246,6 +273,15 @@ async def notify_group(bot: Bot, text: str):
 @router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext):
     await state.clear()
+    if is_group(message):
+        await message.answer(
+            "👋 <b>Ozon ПВЗ HR</b> — подбор персонала для ПВЗ.\n\n"
+            "В группе бот только подсказывает. Анкеты, вакансии и отклики — "
+            "в личном чате, чтобы данные не путались между участниками.\n\n"
+            "👉 @ozon_pvz_hr_bot",
+            parse_mode="HTML",
+        )
+        return
     uid = message.from_user.id
     upsert_user(uid, message.from_user.username or "", message.from_user.first_name or "")
 
@@ -284,6 +320,14 @@ async def cmd_start(message: Message, state: FSMContext):
 
 @router.message(Command("help"))
 async def cmd_help(message: Message):
+    if is_group(message):
+        await message.answer(
+            "📖 <b>Помощь</b>\n\n"
+            "В группе бот только подсказывает. Анкеты, вакансии и отклики — "
+            "в личном чате: @ozon_pvz_hr_bot",
+            parse_mode="HTML",
+        )
+        return
     if role_of(message.from_user.id) == "admin":
         text = (
             "📖 <b>Помощь — работодатель</b>\n\n"
@@ -1736,6 +1780,18 @@ async def main():
         return
     bot = Bot(token=BOT_TOKEN)
     dp = Dispatcher(storage=MemoryStorage())
+
+    @dp.message(F.chat.type.in_({"group", "supergroup"}))
+    async def group_messages(message: Message, state: FSMContext):
+        text = (message.text or "").strip()
+        if text.startswith("/start") or text.startswith("/help"):
+            return  # обработают обычные хендлеры
+        await group_guard(message, state)
+
+    @dp.callback_query(F.message.chat.type.in_({"group", "supergroup"}))
+    async def group_callbacks(callback: CallbackQuery, state: FSMContext):
+        await group_guard(callback, state)
+
     dp.include_router(router)
     dp.startup.register(on_startup)
     logger.info("Запуск polling...")
