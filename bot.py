@@ -179,6 +179,17 @@ def parse_birth_date(text: str):
     return born.strftime("%d.%m.%Y")
 
 
+async def safe_edit(message: Message, text: str, reply_markup=None, parse_mode="HTML"):
+    """edit_text падает на фото-сообщении — тогда удаляем и шлём новое."""
+    try:
+        await message.edit_text(text, reply_markup=reply_markup, parse_mode=parse_mode)
+    except Exception:
+        try:
+            await message.delete()
+        except Exception:
+            pass
+        await message.answer(text, reply_markup=reply_markup, parse_mode=parse_mode)
+
 async def notify_group(bot: Bot, text: str):
     if not GROUP_CHAT_ID:
         return
@@ -1141,7 +1152,11 @@ async def job_apply(callback: CallbackQuery, state: FSMContext):
         return
     await state.update_data(vid=vid)
     await state.set_state(ApplyForm.cover)
-    await callback.message.edit_text(
+    try:
+        await callback.message.delete()
+    except Exception:
+        pass
+    await callback.message.answer(
         "✍️ Напишите сопроводительное письмо\nили нажмите «Пропустить»:",
         reply_markup=kb.skip_kb(),
     )
@@ -1189,7 +1204,10 @@ async def finish_application(message: Message, state: FSMContext, user, cover):
     )
     # Уведомляем работодателя в личку — с полной анкетой соискателя
     owner_id = get_vacancy_owner(vid)
-    if owner_id:
+    recipients = [owner_id] if owner_id else list(ADMIN_IDS)
+    if not recipients:
+        logger.warning("У вакансии %s нет владельца и не задан ADMIN_IDS", vid)
+    for owner_id in recipients:
         seeker = get_user_pvz_seekers(user.id)
         seeker = seeker[0] if seeker else None
         salary = f"{seeker['salary_want']} ₽" if seeker and seeker.get("salary_want") else "—"
@@ -1471,13 +1489,13 @@ async def admin_apps(callback: CallbackQuery):
     vacancy = get_vacancy(vid)
     applications = get_applications(vid)
     if not applications:
-        await callback.message.edit_text(
+        await safe_edit(callback.message, 
             f"💼 <b>{vacancy['title']}</b>\n\n"
             f"📄 У вас пока нет откликов на эту вакансию.", parse_mode="HTML"
         )
         await callback.answer()
         return
-    await callback.message.edit_text(
+    await safe_edit(callback.message, 
         f"💼 <b>{vacancy['title']}</b>\n👥 Отклики: {len(applications)}", parse_mode="HTML"
     )
     for a in applications[:15]:
@@ -1511,7 +1529,7 @@ async def admin_app_status(callback: CallbackQuery):
     place = f"🏘 {md}" if md else (f"📍 {addr}" if addr else f"📍 {city}")
 
     try:
-        await callback.message.edit_text(
+        await safe_edit(callback.message, 
             f"{label}\n\n💼 <b>{title}</b>\n{place}, {city}",
             parse_mode="HTML",
         )
@@ -1536,7 +1554,7 @@ async def admin_app_status(callback: CallbackQuery):
 async def admin_close_vacancy(callback: CallbackQuery):
     vid = int(callback.data.split(":", 1)[1])
     close_vacancy(vid)
-    await callback.message.edit_text("🚫 Вакансия закрыта.")
+    await safe_edit(callback.message, "🚫 Вакансия закрыта.")
     await callback.answer("Закрыто")
 
 
@@ -1551,7 +1569,7 @@ async def admin_seeker_status(callback: CallbackQuery):
     set_pvz_seeker_status(sid, status)
     label = texts.STATUS.get(status, status)
     try:
-        await callback.message.edit_text(f"Анкета: {label}")
+        await safe_edit(callback.message, f"Анкета: {label}")
     except Exception as e:
         logger.warning("Не удалось обновить сообщение анкеты: %s", e)
     await callback.answer("Готово")
