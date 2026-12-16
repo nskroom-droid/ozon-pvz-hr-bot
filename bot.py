@@ -602,7 +602,7 @@ async def _menu_add_pvz_disabled(message: Message, state: FSMContext):
 @router.message(F.text == kb.BTN_FIND_JOB)
 async def menu_find_job(message: Message, state: FSMContext):
     await state.clear()
-    await show_all_vacancies(message.answer)
+    await show_all_vacancies(message.answer, message.from_user.id)
 
 
 @router.message(F.text == kb.BTN_SEEKER_FORM)
@@ -1048,7 +1048,7 @@ async def pvz_address(message: Message, state: FSMContext):
 
 # ==================== 4. СОСТОЯНИЯ: ПОИСК РАБОТЫ ====================
 
-async def show_all_vacancies(send):
+async def show_all_vacancies(send, user_id: int):
     """Все активные вакансии Екатеринбурга, новые сверху."""
     city = "Екатеринбург"
     vacancies = get_vacancies_by_city(city)
@@ -1068,10 +1068,10 @@ async def show_all_vacancies(send):
     )
     for i, v in enumerate(vacancies[:20], 1):
         await send_vacancy_card(
-            message,
+            send,
             texts.vacancy_list_item(v, i),
             reply_markup=kb.vacancy_open_kb(
-                v["id"], has_applied(v["id"], message.from_user.id)
+                v["id"], has_applied(v["id"], user_id)
             ),
         )
 
@@ -1146,7 +1146,7 @@ async def job_back_vacs(callback: CallbackQuery):
         await callback.message.delete()
     except Exception:
         pass
-    await show_all_vacancies(callback.message.answer)
+    await show_all_vacancies(callback.message.answer, callback.from_user.id)
     await callback.answer()
 
 
