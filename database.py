@@ -90,6 +90,17 @@ CREATE TABLE IF NOT EXISTS applications (
     created_at   TEXT DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS seeker_offers (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    seeker_id    INTEGER NOT NULL,
+    seeker_user  INTEGER NOT NULL,
+    employer_id  INTEGER NOT NULL,
+    vacancy_id   INTEGER,
+    message      TEXT,
+    status       TEXT DEFAULT 'new',
+    created_at   TEXT DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS pvz_seekers (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id      INTEGER NOT NULL,
@@ -492,6 +503,39 @@ def get_seeker_cities():
 def get_pvz_seeker(sid: int):
     with db() as conn:
         return _row(conn.execute("SELECT * FROM pvz_seekers WHERE id = ?", (sid,)))
+
+
+def create_seeker_offer(seeker_id: int, seeker_user: int, employer_id: int,
+                        vacancy_id=None, message=None) -> int:
+    """Отклик работодателя на анкету соискателя."""
+    with db() as conn:
+        cur = conn.execute(
+            "INSERT INTO seeker_offers (seeker_id, seeker_user, employer_id, vacancy_id, message) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (seeker_id, seeker_user, employer_id, vacancy_id, message),
+        )
+        return cur.lastrowid
+
+
+def has_offered(seeker_id: int, employer_id: int) -> bool:
+    with db() as conn:
+        return conn.execute(
+            "SELECT 1 FROM seeker_offers WHERE seeker_id = ? AND employer_id = ?",
+            (seeker_id, employer_id),
+        ).fetchone() is not None
+
+
+def get_seeker_offers(seeker_user: int):
+    """Отклики работодателей на анкеты соискателя."""
+    with db() as conn:
+        return _rows(conn.execute(
+            "SELECT o.*, s.name AS s_name, v.title AS vac_title, "
+            "       v.contact_name, v.contact_phone, v.schedule "
+            "FROM seeker_offers o "
+            "LEFT JOIN pvz_seekers s ON o.seeker_id = s.id "
+            "LEFT JOIN vacancies v ON o.vacancy_id = v.id "
+            "WHERE o.seeker_user = ? ORDER BY o.created_at DESC", (seeker_user,)
+        ))
 
 
 def delete_pvz_seeker(sid: int, user_id: int) -> bool:
