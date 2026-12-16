@@ -670,8 +670,14 @@ async def vac_contact_name(message: Message, state: FSMContext):
 @router.message(VacancyForm.contact_phone)
 async def vac_contact_phone(message: Message, state: FSMContext):
     phone = (message.text or "").strip()
+    if message.contact and message.contact.phone_number:
+        phone = message.contact.phone_number
     if not valid_phone(phone):
-        await message.answer("❌ Номер слишком короткий. Введите телефон ещё раз:")
+        await message.answer(
+            "❌ Номер слишком короткий. Введите телефон ещё раз:\n"
+            "<i>Например: +7 912 345-67-89</i>",
+            parse_mode="HTML",
+        )
         return
     await state.update_data(contact_phone=phone)
 
@@ -701,7 +707,9 @@ async def vac_contact_phone(message: Message, state: FSMContext):
         )
         return
 
-    pvz = get_pvz(data["pvz_id"])
+    pvz = get_pvz(data.get("pvz_id")) if data.get("pvz_id") else None
+    if not pvz:
+        pvz = {"address": data.get("microdistrict") or "—", "city": "Екатеринбург"}
     await message.answer(
         texts.vacancy_created(data, pvz, vid),
         reply_markup=kb.main_menu("admin"),
@@ -949,8 +957,14 @@ async def seeker_name(message: Message, state: FSMContext):
 @router.message(SeekerForm.phone)
 async def seeker_phone(message: Message, state: FSMContext):
     phone = (message.text or "").strip()
+    if message.contact and message.contact.phone_number:
+        phone = message.contact.phone_number
     if not valid_phone(phone):
-        await message.answer("❌ Номер слишком короткий. Введите телефон ещё раз:")
+        await message.answer(
+            "❌ Номер слишком короткий. Введите телефон ещё раз:\n"
+            "<i>Например: +7 912 345-67-89</i>",
+            parse_mode="HTML",
+        )
         return
     await state.update_data(phone=phone)
     await state.set_state(SeekerForm.birth_date)
