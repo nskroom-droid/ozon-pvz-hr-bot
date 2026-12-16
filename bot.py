@@ -523,17 +523,22 @@ async def menu_my_seeker_forms(message: Message, state: FSMContext):
     if not seekers:
         await message.answer("📋 У вас пока нет анкет. Нажмите «Анкета ищу работу».")
         return
-    text = "📋 <b>Ваши анкеты:</b>\n\n"
-    for s in seekers[:10]:
-        text += (
-            f"{texts.STATUS.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
-            f"   📱 {s['phone']} · 🏙 {s.get('city') or '—'}\n"
-            f"   📅 {texts.created_at(s['created_at'])}\n\n"
-        )
-    text += "🗑 Чтобы удалить анкету — нажмите кнопку ниже."
     await message.answer(
-        text, reply_markup=kb.my_seekers_kb(seekers[:10]), parse_mode="HTML"
+        f"📋 <b>Ваши анкеты:</b> {len(seekers)}\n\n"
+        f"Каждая анкета — отдельным сообщением.\n"
+        f"🗑 Чтобы удалить — нажмите кнопку под ней.",
+        parse_mode="HTML",
     )
+    for s in seekers[:10]:
+        await message.answer(
+            f"{texts.STATUS.get(s['status'], '🆕')} <b>{s['name']}</b>\n"
+            f"📱 {s['phone']}\n"
+            f"🏙 {s.get('city') or 'Екатеринбург'}"
+            f"{', ' + s['microdistrict'] if s.get('microdistrict') else ''}\n"
+            f"📅 {texts.created_at(s['created_at'])}",
+            reply_markup=kb.my_seekers_kb([s]),
+            parse_mode="HTML",
+        )
 
 
 @router.callback_query(F.data.startswith("delask:"))
