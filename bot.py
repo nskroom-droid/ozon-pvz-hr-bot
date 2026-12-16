@@ -31,6 +31,8 @@ from database import (
     count_vacancies,
     create_application,
     create_pvz_seeker,
+    user_has_active_seeker,
+    user_has_active_vacancy,
     create_seeker_offer,
     create_vacancy,
     delete_pvz_seeker,
@@ -317,6 +319,14 @@ async def menu_create_vacancy(message: Message, state: FSMContext):
     await state.clear()
     if role_of(message.from_user.id) != "admin":
         await message.answer("⛔ Только для работодателей.")
+        return
+    if user_has_active_vacancy(message.from_user.id):
+        await message.answer(
+            "⚠️ У вас уже есть активная вакансия.\n\n"
+            "Один пользователь — одна вакансия. Удалите текущую в «Мои вакансии», "
+            "чтобы создать новую.",
+            reply_markup=kb.main_menu("admin"),
+        )
         return
     city = "Екатеринбург"
     await state.update_data(city=city)
@@ -1502,6 +1512,15 @@ async def finish_seeker(message: Message, state: FSMContext, user, comment):
     data = await state.get_data()
     await state.clear()
     data["comment"] = comment
+
+    if user_has_active_seeker(user.id):
+        await message.answer(
+            "⚠️ У вас уже есть активная анкета.\n\n"
+            "Один пользователь — одна анкета. Удалите текущую в «Мои анкеты», "
+            "чтобы создать новую.",
+            reply_markup=kb.main_menu("seeker"),
+        )
+        return
 
     try:
         sid = create_pvz_seeker(
