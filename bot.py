@@ -305,8 +305,8 @@ async def menu_employer_apps(message: Message, state: FSMContext):
     apps = get_applications_by_owner(message.from_user.id)
     if not apps:
         await message.answer(
-            "📄 Откликов пока нет.\n\n"
-            "Они появятся здесь, как только соискатель откликнется на вашу вакансию.",
+            "📄 У вас пока нет откликов на вакансии.\n\n"
+            "Они появятся здесь, как только соискатель откликнется.",
             reply_markup=kb.main_menu("admin"),
         )
         return
@@ -1433,7 +1433,8 @@ async def admin_apps(callback: CallbackQuery):
     applications = get_applications(vid)
     if not applications:
         await callback.message.edit_text(
-            f"💼 <b>{vacancy['title']}</b>\n\n😔 Откликов пока нет.", parse_mode="HTML"
+            f"💼 <b>{vacancy['title']}</b>\n\n"
+            f"📄 У вас пока нет откликов на эту вакансию.", parse_mode="HTML"
         )
         await callback.answer()
         return
