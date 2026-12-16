@@ -225,7 +225,7 @@ async def cmd_help(message: Message):
             f"{kb.BTN_MY_VACANCIES} — список и отклики\n"
             f"{kb.BTN_STATS} — цифры по базе\n"
             f"{kb.BTN_PVZ_SEEKERS} — анкеты соискателей\n"
-            f"{kb.BTN_ADD_PVZ} — новая точка\n\n"
+            f"\n"
             "/start — меню\n/cancel — отменить"
         )
     else:
@@ -476,9 +476,14 @@ async def admin_back_scities(callback: CallbackQuery):
 @router.message(F.text == kb.BTN_ADD_PVZ)
 async def menu_add_pvz(message: Message, state: FSMContext):
     await state.clear()
-    if role_of(message.from_user.id) != "admin":
-        await message.answer("⛔ Только для работодателей.")
-        return
+    await message.answer(
+        "📍 Добавление ПВЗ отключено.\n\n"
+        "Вакансии создаются с выбором района Екатеринбурга.",
+        reply_markup=kb.main_menu(role_of(message.from_user.id)),
+    )
+
+
+async def _menu_add_pvz_disabled(message: Message, state: FSMContext):
     cities = get_cities()
 
     # Город один — сразу спрашиваем улицу
