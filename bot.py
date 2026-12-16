@@ -837,7 +837,7 @@ async def vac_district_back(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
 
 
-@router.callback_query(VacancyForm.microdistrict, F.data.startswith("vmd:"))
+@router.callback_query(VacancyForm.microdistrict, F.data.startswith("vmdmd:"))
 async def vac_microdistrict(callback: CallbackQuery, state: FSMContext):
     md = callback.data.split(":", 1)[1]
     data = await state.get_data()
