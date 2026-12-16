@@ -1070,7 +1070,9 @@ async def show_all_vacancies(send):
         await send_vacancy_card(
             message,
             texts.vacancy_list_item(v, i),
-            reply_markup=kb.vacancy_open_kb(v["id"]),
+            reply_markup=kb.vacancy_open_kb(
+                v["id"], has_applied(v["id"], message.from_user.id)
+            ),
         )
 
 
@@ -1104,7 +1106,9 @@ async def job_city(callback: CallbackQuery):
         await send_vacancy_card(
             callback.message,
             texts.vacancy_list_item(v, i),
-            reply_markup=kb.vacancy_open_kb(v["id"]),
+            reply_markup=kb.vacancy_open_kb(
+                v["id"], has_applied(v["id"], callback.from_user.id)
+            ),
         )
 
     await callback.answer()
