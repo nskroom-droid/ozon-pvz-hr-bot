@@ -8,6 +8,7 @@
 """
 import asyncio
 import logging
+from datetime import datetime
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher, F, Router
@@ -63,6 +64,9 @@ from database import (
     has_applied,
     has_offered,
     MAX_ACTIVE_VACANCIES,
+    get_settings,
+    set_setting,
+    toggle_setting,
     init_db,
     set_application_status,
     set_pvz_seeker_status,
@@ -362,6 +366,173 @@ async def cmd_cancel(message: Message, state: FSMContext):
     await message.answer(
         "❌ Отменено.", reply_markup=kb.main_menu(role_of(message.from_user.id))
     )
+
+
+# ==================== 1.5 РАЗДЕЛЫ МЕНЮ (в стиле Mira) ====================
+
+def _role_label(role: str) -> str:
+    return "💼 Работодатель" if role == "admin" else "🔍 Соискатель"
+
+
+@router.message(F.text == kb.BTN_TAB_AGENT)
+async def tab_agent(message: Message, state: FSMContext):
+    await state.clear()
+    role = role_of(message.from_user.id)
+    await message.answer(
+        f"🤖 <b>Агент</b>\n\n"
+        f"Роль: <b>{_role_label(role)}</b>\n\n"
+        f"Выберите действие:",
+        reply_markup=kb.section_kb(role),
+        parse_mode="HTML",
+    )
+
+
+@router.message(F.text == kb.BTN_TAB_SEARCH)
+async def tab_search(message: Message, state: FSMContext):
+    await state.clear()
+    await show_all_vacancies(message)
+
+
+@router.message(F.text == kb.BTN_TAB_CREATE)
+async def tab_create(message: Message, state: FSMContext):
+    await state.clear()
+    role = role_of(message.from_user.id)
+    if role == "admin":
+        await menu_create_vacancy(message, state)
+    else:
+        await menu_seeker_form(message, state)
+
+
+@router.message(F.text == kb.BTN_TAB_SETTINGS)
+async def tab_settings(message: Message, state: FSMContext):
+    await state.clear()
+    await _send_settings(message)
+
+
+async def _send_settings(message: Message):
+    uid = message.from_user.id
+    s = get_settings(uid)
+    quiet = f"{s['quiet_from']} – {s['quiet_to']}" if s.get("quiet_from") else "выключены"
+    await message.answer(
+        f"⚙️ <b>Настройки</b>\n\n"
+        f"Роль: <b>{_role_label(role_of(uid))}</b>\n"
+        f"🌙 Тихие часы: <b>{quiet}</b>\n\n"
+        f"Нажмите, чтобы переключить:",
+        reply_markup=kb.settings_kb(s),
+        parse_mode="HTML",
+    )
+
+
+@router.callback_query(F.data.startswith("set:toggle:"))
+async def cb_setting_toggle(callback: CallbackQuery):
+    key = callback.data.split(":", 2)[2]
+    try:
+        new = toggle_setting(callback.from_user.id, key)
+    except ValueError:
+        await callback.answer("Неизвестная настройка", show_alert=True)
+        return
+    s = get_settings(callback.from_user.id)
+    try:
+        await callback.message.edit_reply_markup(reply_markup=kb.settings_kb(s))
+    except Exception:
+        pass
+    await callback.answer("Включено" if new else "Выключено")
+
+
+@router.callback_query(F.data == "set:quiet")
+async def cb_setting_quiet(callback: CallbackQuery):
+    await callback.message.edit_text(
+        "🌙 <b>Тихие часы</b>\n\n"
+        "В это время уведомления об откликах не приходят — они придут утром.",
+        reply_markup=kb.quiet_kb(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("set:quiet:"))
+async def cb_setting_quiet_set(callback: CallbackQuery):
+    value = callback.data.split(":", 2)[2]
+    uid = callback.from_user.id
+    if value == "off":
+        set_setting(uid, "quiet_from", None)
+        set_setting(uid, "quiet_to", None)
+        await callback.answer("Тихие часы выключены")
+    else:
+        start, end = value.split("-", 1)
+        set_setting(uid, "quiet_from", start)
+        set_setting(uid, "quiet_to", end)
+        await callback.answer(f"Тихие часы: {start} – {end}")
+    s = get_settings(uid)
+    quiet = f"{s['quiet_from']} – {s['quiet_to']}" if s.get("quiet_from") else "выключены"
+    await callback.message.edit_text(
+        f"⚙️ <b>Настройки</b>\n\n"
+        f"Роль: <b>{_role_label(role_of(uid))}</b>\n"
+        f"🌙 Тихие часы: <b>{quiet}</b>\n\n"
+        f"Нажмите, чтобы переключить:",
+        reply_markup=kb.settings_kb(s),
+        parse_mode="HTML",
+    )
+
+
+@router.callback_query(F.data == "set:back")
+async def cb_setting_back(callback: CallbackQuery):
+    uid = callback.from_user.id
+    s = get_settings(uid)
+    quiet = f"{s['quiet_from']} – {s['quiet_to']}" if s.get("quiet_from") else "выключены"
+    await callback.message.edit_text(
+        f"⚙️ <b>Настройки</b>\n\n"
+        f"Роль: <b>{_role_label(role_of(uid))}</b>\n"
+        f"🌙 Тихие часы: <b>{quiet}</b>\n\n"
+        f"Нажмите, чтобы переключить:",
+        reply_markup=kb.settings_kb(s),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "set:profile")
+async def cb_setting_profile(callback: CallbackQuery):
+    user = get_user(callback.from_user.id)
+    if not user:
+        await callback.answer("Профиль не найден. Нажмите /start", show_alert=True)
+        return
+    await callback.message.answer(
+        f"👤 <b>Ваш профиль</b>\n\n"
+        f"📛 Имя: {user.get('first_name') or '—'}\n"
+        f"🆔 @{user.get('username') or '—'}\n"
+        f"🎭 Роль: {_role_label(user.get('role') or 'applicant')}\n"
+        f"📅 Регистрация: {user.get('created_at') or '—'}",
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("sec:"))
+async def cb_section(callback: CallbackQuery, state: FSMContext):
+    what = callback.data.split(":", 1)[1]
+    await callback.answer()
+    msg = callback.message
+    if what == "create":
+        await menu_create_vacancy(msg, state)
+    elif what == "myvacs":
+        await menu_my_vacancies(msg, state)
+    elif what == "apps":
+        await menu_employer_apps(msg, state)
+    elif what == "seekers":
+        await menu_pvz_seekers(msg, state)
+    elif what == "stats":
+        await _menu_stats_disabled(msg, state)
+    elif what == "findjob":
+        await show_all_vacancies(msg)
+    elif what == "form":
+        await menu_seeker_form(msg, state)
+    elif what == "myforms":
+        await menu_my_seeker_forms(msg, state)
+    elif what == "myapps":
+        await menu_my_applications(msg, state)
+    elif what == "role":
+        await menu_switch_role(msg, state)
 
 
 # ==================== 2. КНОПКИ МЕНЮ (до состояний!) ====================
@@ -1517,6 +1688,20 @@ async def apply_cover(message: Message, state: FSMContext):
     await finish_application(message, state, message.from_user, message.text)
 
 
+def _notify_allowed(owner_id: int) -> bool:
+    """Можно ли сейчас уведомлять работодателя: настройка + тихие часы."""
+    s = get_settings(owner_id)
+    if not s.get("notify_apps", 1):
+        return False
+    start, end = s.get("quiet_from"), s.get("quiet_to")
+    if not start or not end:
+        return True
+    now = datetime.now().strftime("%H:%M")
+    if start <= end:
+        return not (start <= now < end)
+    return not (now >= start or now < end)
+
+
 async def finish_application(message: Message, state: FSMContext, user, cover):
     data = await state.get_data()
     await state.clear()
@@ -1551,6 +1736,9 @@ async def finish_application(message: Message, state: FSMContext, user, cover):
     if not recipients:
         logger.warning("У вакансии %s нет владельца и не задан ADMIN_IDS", vid)
     for owner_id in recipients:
+        if not _notify_allowed(owner_id):
+            logger.info("Уведомление работодателю %s пропущено (настройки)", owner_id)
+            continue
         seeker = get_user_pvz_seekers(user.id)
         seeker = seeker[0] if seeker else None
         salary = f"{seeker['salary_want']} ₽" if seeker and seeker.get("salary_want") else "—"
@@ -1566,8 +1754,13 @@ async def finish_application(message: Message, state: FSMContext, user, cover):
             f"{' (@' + user.username + ')' if user.username else ''}",
         ]
         if seeker:
+            owner_settings = get_settings(owner_id)
+            phone_line = (
+                f"📱 {seeker['phone']}" if owner_settings.get("show_phone", 1)
+                else "📱 скрыт — откройте в «📄 Отклики»"
+            )
             lines += [
-                f"📱 {seeker['phone']}",
+                phone_line,
                 f"🎂 {seeker.get('birth_date') or '—'}",
                 f"🏙 {seeker.get('city') or '—'}",
                 f"💼 Опыт: {texts.EXPERIENCE.get(seeker.get('experience'), '—')}",

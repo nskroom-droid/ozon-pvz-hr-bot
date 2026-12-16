@@ -25,21 +25,72 @@ BTN_MY_APPLICATIONS = "📄 Мои отклики"
 BTN_PROFILE = "👤 Мой профиль"
 BTN_SWITCH_ROLE = "🔄 Сменить роль"
 
+# Нижнее меню в стиле Mira: 4 раздела
+BTN_TAB_AGENT = "🤖 Агент"
+BTN_TAB_SEARCH = "🔎 Поиск"
+BTN_TAB_CREATE = "✨ Создать"
+BTN_TAB_SETTINGS = "⚙️ Настройки"
+
 
 def main_menu(role: str) -> ReplyKeyboardMarkup:
+    """Нижнее меню из 4 разделов — как вкладки в Mira."""
+    rows = [
+        [KeyboardButton(text=BTN_TAB_AGENT), KeyboardButton(text=BTN_TAB_SEARCH)],
+        [KeyboardButton(text=BTN_TAB_CREATE), KeyboardButton(text=BTN_TAB_SETTINGS)],
+    ]
+    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
+
+
+def section_kb(role: str) -> InlineKeyboardMarkup:
+    """Содержимое раздела «Агент» — зависит от роли."""
     if role == "admin":
         rows = [
-            [KeyboardButton(text=BTN_CREATE_VACANCY), KeyboardButton(text=BTN_MY_VACANCIES)],
-            [KeyboardButton(text=BTN_EMPLOYER_APPS), KeyboardButton(text=BTN_PVZ_SEEKERS)],
-            [KeyboardButton(text=BTN_SWITCH_ROLE)],
+            [InlineKeyboardButton(text=BTN_CREATE_VACANCY, callback_data="sec:create")],
+            [InlineKeyboardButton(text=BTN_MY_VACANCIES, callback_data="sec:myvacs")],
+            [InlineKeyboardButton(text=BTN_EMPLOYER_APPS, callback_data="sec:apps")],
+            [InlineKeyboardButton(text=BTN_PVZ_SEEKERS, callback_data="sec:seekers")],
+            [InlineKeyboardButton(text=BTN_STATS, callback_data="sec:stats")],
         ]
     else:
         rows = [
-            [KeyboardButton(text=BTN_FIND_JOB), KeyboardButton(text=BTN_SEEKER_FORM)],
-            [KeyboardButton(text=BTN_MY_SEEKER_FORMS), KeyboardButton(text=BTN_MY_APPLICATIONS)],
-            [KeyboardButton(text=BTN_SWITCH_ROLE)],
+            [InlineKeyboardButton(text=BTN_FIND_JOB, callback_data="sec:findjob")],
+            [InlineKeyboardButton(text=BTN_SEEKER_FORM, callback_data="sec:form")],
+            [InlineKeyboardButton(text=BTN_MY_SEEKER_FORMS, callback_data="sec:myforms")],
+            [InlineKeyboardButton(text=BTN_MY_APPLICATIONS, callback_data="sec:myapps")],
         ]
-    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
+    rows.append([InlineKeyboardButton(text=BTN_SWITCH_ROLE, callback_data="sec:role")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def settings_kb(s: dict) -> InlineKeyboardMarkup:
+    """Раздел «Настройки»: переключатели и подразделы."""
+    def mark(key):
+        return "🟢" if s.get(key) else "⚪️"
+
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text=f"{mark('notify_apps')} Уведомления об откликах",
+            callback_data="set:toggle:notify_apps")],
+        [InlineKeyboardButton(
+            text=f"{mark('show_phone')} Показывать телефон соискателя",
+            callback_data="set:toggle:show_phone")],
+        [InlineKeyboardButton(
+            text=f"{mark('compact')} Компактные карточки",
+            callback_data="set:toggle:compact")],
+        [InlineKeyboardButton(text="🌙 Тихие часы", callback_data="set:quiet")],
+        [InlineKeyboardButton(text="👤 Профиль", callback_data="set:profile")],
+        [InlineKeyboardButton(text="🔄 Сменить роль", callback_data="sec:role")],
+    ])
+
+
+def quiet_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Выключить тихие часы", callback_data="set:quiet:off")],
+        [InlineKeyboardButton(text="22:00 – 08:00", callback_data="set:quiet:22:00-08:00")],
+        [InlineKeyboardButton(text="23:00 – 07:00", callback_data="set:quiet:23:00-07:00")],
+        [InlineKeyboardButton(text="00:00 – 09:00", callback_data="set:quiet:00:00-09:00")],
+        [InlineKeyboardButton(text="◀️ Назад", callback_data="set:back")],
+    ])
 
 
 # ==================== ОБЩИЕ ====================

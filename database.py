@@ -120,6 +120,15 @@ CREATE TABLE IF NOT EXISTS pvz_seekers (
     created_at   TEXT DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS user_settings (
+    user_id      INTEGER PRIMARY KEY,
+    notify_apps  INTEGER DEFAULT 1,
+    show_phone   INTEGER DEFAULT 1,
+    compact      INTEGER DEFAULT 0,
+    quiet_from   TEXT,
+    quiet_to     TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_pvz_city    ON pvz_points(city);
 CREATE INDEX IF NOT EXISTS idx_vac_pvz     ON vacancies(pvz_id);
 CREATE INDEX IF NOT EXISTS idx_app_vac     ON applications(vacancy_id);
@@ -201,6 +210,50 @@ def upsert_user(tid: int, username: str, first_name: str):
             "first_name = excluded.first_name",
             (tid, username, first_name),
         )
+
+
+DEFAULT_SETTINGS = {
+    "notify_apps": 1,
+    "show_phone": 1,
+    "compact": 0,
+    "quiet_from": None,
+    "quiet_to": None,
+}
+
+
+def get_settings(user_id: int) -> dict:
+    """Настройки пользователя; если записи нет — значения по умолчанию."""
+    with db() as conn:
+        row = _row(conn.execute(
+            "SELECT * FROM user_settings WHERE user_id = ?", (user_id,)
+        ))
+    if not row:
+        return dict(DEFAULT_SETTINGS)
+    out = dict(DEFAULT_SETTINGS)
+    out.update({k: v for k, v in row.items() if k != "user_id"})
+    return out
+
+
+def set_setting(user_id: int, key: str, value) -> None:
+    """Меняет одну настройку. Ключ проверяется по белому списку."""
+    if key not in DEFAULT_SETTINGS:
+        raise ValueError(f"Неизвестная настройка: {key}")
+    with db() as conn:
+        conn.execute(
+            "INSERT INTO user_settings (user_id) VALUES (?) "
+            "ON CONFLICT(user_id) DO NOTHING", (user_id,)
+        )
+        conn.execute(
+            f"UPDATE user_settings SET {key} = ? WHERE user_id = ?", (value, user_id)
+        )
+
+
+def toggle_setting(user_id: int, key: str) -> int:
+    """Переключает 0/1 и возвращает новое значение."""
+    current = get_settings(user_id).get(key, 0)
+    new = 0 if current else 1
+    set_setting(user_id, key, new)
+    return new
 
 
 def set_user_role(tid: int, role: str):
