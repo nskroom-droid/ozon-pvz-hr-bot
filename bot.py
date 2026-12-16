@@ -10,6 +10,7 @@ import asyncio
 import logging
 
 from aiogram import Bot, Dispatcher, F, Router
+from aiogram.types import BotCommand
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -1542,6 +1543,16 @@ async def on_startup(bot: Bot):
     loaded = load_pvz()
     logger.info("БД готова. Загружено ПВЗ: %s, всего: %s", loaded, count_pvz())
     me = await bot.get_me()
+    # кнопка «Начать» в меню Telegram — открывает /start
+    try:
+        await bot.set_my_commands([
+            BotCommand(command="start", description="🚀 Начать — выбрать роль"),
+            BotCommand(command="help", description="📖 Помощь"),
+            BotCommand(command="cancel", description="❌ Отменить"),
+        ])
+        logger.info("Меню команд обновлено")
+    except Exception as exc:
+        logger.warning("Не удалось обновить меню команд: %s", exc)
     logger.info("Бот @%s запущен. Админы: %s", me.username, ADMIN_IDS)
 
 
