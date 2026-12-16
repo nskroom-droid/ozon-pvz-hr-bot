@@ -1091,7 +1091,12 @@ async def job_pvz(callback: CallbackQuery):
 
 @router.callback_query(F.data == "back:vacs")
 async def job_back_vacs(callback: CallbackQuery):
-    await callback.message.edit_text("📍 Выберите город:", reply_markup=kb.cities_kb("jcity"))
+    # карточка вакансии — это фото с подписью, edit_text на ней падает
+    try:
+        await callback.message.delete()
+    except Exception:
+        pass
+    await show_all_vacancies(callback.message.answer)
     await callback.answer()
 
 
