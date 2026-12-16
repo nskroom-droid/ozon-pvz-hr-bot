@@ -502,6 +502,24 @@ def create_pvz_seeker(user_id: int, name: str, phone: str, birth_date=None,
         return cur.lastrowid
 
 
+def user_has_active_seeker(user_id: int) -> bool:
+    """Есть ли у пользователя неудалённая анкета."""
+    with db() as conn:
+        return conn.execute(
+            "SELECT 1 FROM pvz_seekers WHERE user_id = ? AND status != 'deleted' LIMIT 1",
+            (user_id,),
+        ).fetchone() is not None
+
+
+def user_has_active_vacancy(user_id: int) -> bool:
+    """Есть ли у пользователя неудалённая вакансия."""
+    with db() as conn:
+        return conn.execute(
+            "SELECT 1 FROM vacancies WHERE owner_id = ? AND is_active = 1 LIMIT 1",
+            (user_id,),
+        ).fetchone() is not None
+
+
 def get_pvz_seekers(limit: int = 50):
     with db() as conn:
         return _rows(conn.execute(
