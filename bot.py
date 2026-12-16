@@ -966,7 +966,13 @@ async def vac_contact_name(message: Message, state: FSMContext):
         return
     await state.update_data(contact_name=name)
     await state.set_state(VacancyForm.contact_phone)
-    await message.answer("📱 Введите номер телефона для связи:")
+    await message.answer(
+        "📱 <b>Номер телефона для связи</b>\n\n"
+        "Обязательное поле. Введите номер или отправьте контакт кнопкой ниже.\n"
+        "<i>Например: +7 912 345-67-89</i>",
+        reply_markup=kb.phone_kb(),
+        parse_mode="HTML",
+    )
 
 
 @router.message(VacancyForm.contact_phone)
@@ -976,14 +982,22 @@ async def vac_contact_phone(message: Message, state: FSMContext):
         phone = message.contact.phone_number
     if not valid_phone(phone):
         await message.answer(
-            "❌ Номер слишком короткий. Введите телефон ещё раз:\n"
-            "<i>Например: +7 912 345-67-89</i>",
+            "❌ Номер не распознан. Нужны 11 цифр, начиная с 7 или 8.\n"
+            "<i>Например: +7 912 345-67-89</i>\n\n"
+            "Без телефона вакансию создать нельзя.",
+            reply_markup=kb.phone_kb(),
             parse_mode="HTML",
         )
         return
     await state.update_data(contact_phone=normalize_phone(phone))
 
     data = await state.get_data()
+    if not data.get("contact_phone"):
+        await message.answer(
+            "❌ Телефон обязателен. Введите номер ещё раз:",
+            reply_markup=kb.phone_kb(),
+        )
+        return
     await state.clear()
 
     try:
