@@ -223,7 +223,7 @@ async def cmd_help(message: Message):
             "📖 <b>Помощь — работодатель</b>\n\n"
             f"{kb.BTN_CREATE_VACANCY} — новая вакансия\n"
             f"{kb.BTN_MY_VACANCIES} — список и отклики\n"
-            f"{kb.BTN_STATS} — цифры по базе\n"
+            f"{kb.BTN_EMPLOYER_APPS} — отклики на ваши вакансии\n"
             f"{kb.BTN_PVZ_SEEKERS} — анкеты соискателей\n"
             f"\n"
             "/start — меню\n/cancel — отменить"
@@ -291,8 +291,35 @@ async def menu_my_vacancies(message: Message, state: FSMContext):
         )
 
 
-@router.message(F.text == kb.BTN_STATS)
-async def menu_stats(message: Message, state: FSMContext):
+@router.message(F.text == kb.BTN_EMPLOYER_APPS)
+async def menu_employer_apps(message: Message, state: FSMContext):
+    await state.clear()
+    if role_of(message.from_user.id) != "admin":
+        await message.answer("⛔ Только для работодателей.")
+        return
+    apps = get_applications_by_owner(message.from_user.id)
+    if not apps:
+        await message.answer(
+            "📄 Откликов пока нет.\n\n"
+            "Они появятся здесь, как только соискатель откликнется на вашу вакансию.",
+            reply_markup=kb.main_menu("admin"),
+        )
+        return
+    new_count = sum(1 for a in apps if a["status"] == "new")
+    await message.answer(
+        f"📄 <b>Отклики на ваши вакансии:</b> {len(apps)}"
+        + (f" · новых: <b>{new_count}</b>" if new_count else ""),
+        parse_mode="HTML",
+    )
+    for a in apps[:20]:
+        await message.answer(
+            texts.application_card(a),
+            reply_markup=kb.application_status_kb(a["id"]),
+            parse_mode="HTML",
+        )
+
+
+async def _menu_stats_disabled(message: Message, state: FSMContext):
     await state.clear()
     if role_of(message.from_user.id) != "admin":
         await message.answer("⛔ Только для работодателей.")
