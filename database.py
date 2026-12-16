@@ -204,8 +204,13 @@ def upsert_user(tid: int, username: str, first_name: str):
 
 
 def set_user_role(tid: int, role: str):
+    """Сохраняет роль. Если пользователя ещё нет в базе — создаёт запись."""
     with db() as conn:
-        conn.execute("UPDATE users SET role = ? WHERE telegram_id = ?", (role, tid))
+        cur = conn.execute("UPDATE users SET role = ? WHERE telegram_id = ?", (role, tid))
+        if cur.rowcount == 0:
+            conn.execute(
+                "INSERT INTO users (telegram_id, role) VALUES (?, ?)", (tid, role)
+            )
 
 
 # ==================== ПВЗ ====================
