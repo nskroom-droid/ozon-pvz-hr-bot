@@ -55,6 +55,13 @@ def role_kb() -> InlineKeyboardMarkup:
     ])
 
 
+def start_kb() -> InlineKeyboardMarkup:
+    """Кнопка «Начать» — открывает выбор роли."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🚀 Начать", callback_data="start")],
+    ])
+
+
 def skip_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="⏭ Пропустить", callback_data="skip")],
