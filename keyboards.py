@@ -19,7 +19,7 @@ BTN_ADD_PVZ = "📍 Добавить ПВЗ"
 BTN_PVZ_SEEKERS = "🏪 Анкеты соискателей"
 
 BTN_FIND_JOB = "🔍 Найти работу"
-BTN_SEEKER_FORM = "Анкета ищу работу"
+BTN_SEEKER_FORM = "📝 Анкета ищу работу"
 BTN_MY_SEEKER_FORMS = "📋 Мои анкеты"
 BTN_MY_APPLICATIONS = "📄 Мои отклики"
 BTN_PROFILE = "👤 Мой профиль"
@@ -29,18 +29,14 @@ BTN_SWITCH_ROLE = "🔄 Сменить роль"
 def main_menu(role: str) -> ReplyKeyboardMarkup:
     if role == "admin":
         rows = [
-            [KeyboardButton(text=BTN_CREATE_VACANCY)],
-            [KeyboardButton(text=BTN_MY_VACANCIES)],
-            [KeyboardButton(text=BTN_EMPLOYER_APPS)],
-            [KeyboardButton(text=BTN_PVZ_SEEKERS)],
+            [KeyboardButton(text=BTN_CREATE_VACANCY), KeyboardButton(text=BTN_MY_VACANCIES)],
+            [KeyboardButton(text=BTN_EMPLOYER_APPS), KeyboardButton(text=BTN_PVZ_SEEKERS)],
             [KeyboardButton(text=BTN_SWITCH_ROLE)],
         ]
     else:
         rows = [
-            [KeyboardButton(text=BTN_FIND_JOB)],
-            [KeyboardButton(text=BTN_SEEKER_FORM)],
-            [KeyboardButton(text=BTN_MY_SEEKER_FORMS)],
-            [KeyboardButton(text=BTN_MY_APPLICATIONS)],
+            [KeyboardButton(text=BTN_FIND_JOB), KeyboardButton(text=BTN_SEEKER_FORM)],
+            [KeyboardButton(text=BTN_MY_SEEKER_FORMS), KeyboardButton(text=BTN_MY_APPLICATIONS)],
             [KeyboardButton(text=BTN_SWITCH_ROLE)],
         ]
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
