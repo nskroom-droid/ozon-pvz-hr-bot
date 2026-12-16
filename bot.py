@@ -30,6 +30,7 @@ from database import (
     count_pvz_seekers,
     count_vacancies,
     create_application,
+    delete_application,
     create_pvz_seeker,
     user_has_active_seeker,
     user_has_active_vacancy,
@@ -703,9 +704,43 @@ async def menu_my_applications(message: Message, state: FSMContext):
     for a in apps[:15]:
         await message.answer(
             texts.my_application_card(a),
-            reply_markup=kb.vacancy_open_kb(a["vacancy_id"]),
+            reply_markup=kb.my_application_kb(a["id"], a["vacancy_id"]),
             parse_mode="HTML",
         )
+
+
+@router.callback_query(F.data.startswith("appdelask:"))
+async def application_delete_ask(callback: CallbackQuery):
+    aid = int(callback.data.split(":", 1)[1])
+    app = get_application(aid)
+    if not app or app["user_id"] != callback.from_user.id:
+        await callback.answer("Отклик не найден", show_alert=True)
+        return
+    await callback.message.edit_text(
+        f"🗑 <b>Удалить отклик?</b>\n\n"
+        f"💼 {app['title']}\n"
+        f"📅 {texts.created_at(app['created_at'])}\n\n"
+        f"Действие необратимо.",
+        reply_markup=kb.confirm_app_delete_kb(aid),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "appdelno")
+async def application_delete_cancel(callback: CallbackQuery):
+    await callback.message.edit_text("❌ Удаление отменено.")
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("appdelyes:"))
+async def application_delete_confirm(callback: CallbackQuery):
+    aid = int(callback.data.split(":", 1)[1])
+    if delete_application(aid, callback.from_user.id):
+        await callback.message.edit_text("✅ Отклик удалён.")
+    else:
+        await callback.message.edit_text("❌ Отклик не найден или уже удалён.")
+    await callback.answer()
 
 
 @router.message(F.text == kb.BTN_SWITCH_ROLE)
