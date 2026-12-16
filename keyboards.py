@@ -107,9 +107,8 @@ def my_seekers_kb(seekers: list) -> InlineKeyboardMarkup:
     """Кнопки удаления для своих анкет."""
     rows = []
     for s in seekers:
-        date = s["created_at"][:10]
         rows.append([InlineKeyboardButton(
-            text=f"🗑 {s['name']} · {date}", callback_data=f"delask:{s['id']}"
+            text=f"🗑 {s['name']}", callback_data=f"delask:{s['id']}"
         )])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
