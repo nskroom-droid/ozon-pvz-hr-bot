@@ -405,6 +405,27 @@ def get_applications(vacancy_id: int):
         ))
 
 
+def get_applications_by_owner(owner_id: int, limit: int = 50):
+    """Все отклики на вакансии работодателя, новые сверху."""
+    with db() as conn:
+        return _rows(conn.execute(
+            "SELECT a.*, v.title, v.microdistrict AS vac_md, "
+            "       COALESCE(p.city, 'Екатеринбург') AS city, p.address, "
+            "       u.first_name, u.username, "
+            "       s.name AS s_name, s.phone AS s_phone, s.birth_date AS s_birth, "
+            "       s.city AS s_city, s.experience AS s_exp, s.citizenship AS s_cit, "
+            "       s.shifts AS s_shifts, s.salary_want AS s_salary, "
+            "       s.official AS s_official, s.term AS s_term, s.comment AS s_comment "
+            "FROM applications a "
+            "JOIN vacancies v ON a.vacancy_id = v.id "
+            "LEFT JOIN pvz_points p ON v.pvz_id = p.id "
+            "LEFT JOIN users u ON a.user_id = u.telegram_id "
+            "LEFT JOIN pvz_seekers s ON s.user_id = a.user_id "
+            "WHERE v.owner_id = ? "
+            "ORDER BY a.created_at DESC LIMIT ?", (owner_id, limit)
+        ))
+
+
 def get_application(aid: int):
     with db() as conn:
         return _row(conn.execute(
