@@ -192,18 +192,23 @@ async def cmd_start(message: Message, state: FSMContext):
     user = get_user(uid)
     current = user.get("role") if user else None
 
+    # вакансии, созданные до появления owner_id, закрепляем за первым работодателем
+    if current == "admin":
+        claimed = claim_orphan_vacancies(uid)
+        if claimed:
+            logger.info("Вакансий закреплено за %s: %s", uid, claimed)
+
     if current:
         label = "💼 Работодатель" if current == "admin" else "🔍 Соискатель"
         header = (
             f"👋 С возвращением, {message.from_user.first_name}!\n\n"
             f"Сейчас вы — <b>{label}</b>.\n"
-            f"В базе: <b>{count_pvz()}</b> ПВЗ."
+            f"📍 Екатеринбург."
         )
     else:
         header = (
             f"👋 Добро пожаловать, {message.from_user.first_name}!\n\n"
-            f"📍 Работаем по Свердловской области.\n"
-            f"В базе: <b>{count_pvz()}</b> ПВЗ."
+            f"📍 Работаем по Екатеринбургу."
         )
 
     await message.answer(
