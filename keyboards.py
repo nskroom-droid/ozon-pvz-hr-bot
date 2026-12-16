@@ -212,6 +212,23 @@ def vacancy_open_kb(vid: int, applied: bool = False) -> InlineKeyboardMarkup:
     ])
 
 
+def my_application_kb(aid: int, vid: int) -> InlineKeyboardMarkup:
+    """Кнопки под карточкой своего отклика: удалить + к вакансиям."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🗑 Удалить отклик", callback_data=f"appdelask:{aid}")],
+        [InlineKeyboardButton(text="◀️ К вакансиям", callback_data="back:vacs")],
+    ])
+
+
+def confirm_app_delete_kb(aid: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="🗑 Да, удалить", callback_data=f"appdelyes:{aid}"),
+            InlineKeyboardButton(text="◀️ Отмена", callback_data="appdelno"),
+        ],
+    ])
+
+
 def admin_vacancy_kb(vid: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="👥 Отклики", callback_data=f"apps:{vid}")],
