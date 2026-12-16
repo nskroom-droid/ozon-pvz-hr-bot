@@ -1026,23 +1026,49 @@ async def seeker_birth_date(message: Message, state: FSMContext):
     if len(value) < 6:
         await message.answer("❌ Введите дату, например 15.03.1995:")
         return
-    await state.update_data(birth_date=value)
+    await state.update_data(birth_date=value, city="Екатеринбург")
     await state.set_state(SeekerForm.city)
-    await message.answer("Шаг 4 из 10. 🏙 В каком городе ищете работу в ПВЗ?")
-
-
-@router.message(SeekerForm.city)
-async def seeker_city(message: Message, state: FSMContext):
-    city = (message.text or "").strip()
-    if len(city) < 2:
-        await message.answer("❌ Введите город:")
-        return
-    await state.update_data(city=city)
-    await state.set_state(SeekerForm.experience)
     await message.answer(
-        "Шаг 5 из 10. 💼 Есть опыт работы в ПВЗ / на складе / в торговле?",
-        reply_markup=kb.experience_kb(),
+        "Шаг 4 из 10. 🏙 <b>Екатеринбург</b>\n\nВыберите район, где ищете работу:",
+        reply_markup=kb.districts_kb("smd", "back:seekermenu", "◀️ Назад"),
+        parse_mode="HTML",
     )
+
+
+@router.callback_query(SeekerForm.city, F.data.startswith("smdd:"))
+async def seeker_district(callback: CallbackQuery, state: FSMContext):
+    district = callback.data.split(":", 1)[1]
+    await callback.message.edit_text(
+        f"📍 <b>Екатеринбург</b> → <b>{district}</b>\n\nВыберите микрорайон:",
+        reply_markup=kb.microdistricts_kb("smd", "back:sdistricts", "◀️ К районам",
+                                          district=district),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(SeekerForm.city, F.data == "back:sdistricts")
+async def seeker_back_districts(callback: CallbackQuery, state: FSMContext):
+    await callback.message.edit_text(
+        "Шаг 4 из 10. 🏙 <b>Екатеринбург</b>\n\nВыберите район, где ищете работу:",
+        reply_markup=kb.districts_kb("smd", "back:seekermenu", "◀️ Назад"),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(SeekerForm.city, F.data.startswith("smd:"))
+async def seeker_microdistrict(callback: CallbackQuery, state: FSMContext):
+    md = callback.data.split(":", 1)[1]
+    await state.update_data(microdistrict=md, city="Екатеринбург")
+    await state.set_state(SeekerForm.experience)
+    await callback.message.edit_text(
+        f"🏘 Микрорайон: <b>{md}</b>, Екатеринбург\n\n"
+        f"Шаг 5 из 10. 💼 Есть опыт работы в ПВЗ / на складе / в торговле?",
+        reply_markup=kb.experience_kb(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
 
 
 @router.callback_query(SeekerForm.experience, F.data.startswith("exp:"))
@@ -1142,7 +1168,8 @@ async def finish_seeker(message: Message, state: FSMContext, user, comment):
             name=data["name"],
             phone=data["phone"],
             birth_date=data.get("birth_date"),
-            city=data.get("city"),
+            city=data.get("city") or "Екатеринбург",
+            microdistrict=data.get("microdistrict"),
             experience=data.get("experience"),
             citizenship=data.get("citizenship"),
             shifts=data.get("shifts"),
