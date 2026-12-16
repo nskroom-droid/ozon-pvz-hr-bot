@@ -162,9 +162,14 @@ def vacancies_kb(pvz_id: int, back: str) -> InlineKeyboardMarkup:
 
 def schedule_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="2/2", callback_data="sch:2/2")],
-        [InlineKeyboardButton(text="5/2", callback_data="sch:5/2")],
-        [InlineKeyboardButton(text="1/1 сменный", callback_data="sch:1/1")],
+        [InlineKeyboardButton(text="2/2 · 09:00–21:00", callback_data="sch:2/2 · 09:00–21:00")],
+        [InlineKeyboardButton(text="2/2 · 10:00–22:00", callback_data="sch:2/2 · 10:00–22:00")],
+        [InlineKeyboardButton(text="5/2 · 09:00–21:00", callback_data="sch:5/2 · 09:00–21:00")],
+        [InlineKeyboardButton(text="5/2 · 10:00–22:00", callback_data="sch:5/2 · 10:00–22:00")],
+        [InlineKeyboardButton(text="1/1 сменный · 09:00–21:00", callback_data="sch:1/1 сменный · 09:00–21:00")],
+        [InlineKeyboardButton(text="1/1 сменный · 10:00–22:00", callback_data="sch:1/1 сменный · 10:00–22:00")],
+        [InlineKeyboardButton(text="Подмена · 09:00–21:00", callback_data="sch:Подмена · 09:00–21:00")],
+        [InlineKeyboardButton(text="Подмена · 10:00–22:00", callback_data="sch:Подмена · 10:00–22:00")],
         [InlineKeyboardButton(text="Гибкий", callback_data="sch:Гибкий")],
     ])
 
