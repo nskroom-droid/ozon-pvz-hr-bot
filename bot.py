@@ -981,7 +981,7 @@ async def vac_contact_phone(message: Message, state: FSMContext):
             parse_mode="HTML",
         )
         return
-    await state.update_data(contact_phone=phone)
+    await state.update_data(contact_phone=normalize_phone(phone))
 
     data = await state.get_data()
     await state.clear()
