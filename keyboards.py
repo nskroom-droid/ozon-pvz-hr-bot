@@ -14,6 +14,7 @@ from database import (
 BTN_CREATE_VACANCY = "➕ Создать вакансию"
 BTN_MY_VACANCIES = "📋 Мои вакансии"
 BTN_STATS = "📊 Статистика"
+BTN_EMPLOYER_APPS = "📄 Отклики"
 BTN_ADD_PVZ = "📍 Добавить ПВЗ"
 BTN_PVZ_SEEKERS = "🏪 Анкеты соискателей"
 
@@ -30,7 +31,7 @@ def main_menu(role: str) -> ReplyKeyboardMarkup:
         rows = [
             [KeyboardButton(text=BTN_CREATE_VACANCY)],
             [KeyboardButton(text=BTN_MY_VACANCIES)],
-            [KeyboardButton(text=BTN_STATS)],
+            [KeyboardButton(text=BTN_EMPLOYER_APPS)],
             [KeyboardButton(text=BTN_PVZ_SEEKERS)],
             [KeyboardButton(text=BTN_SWITCH_ROLE)],
         ]
