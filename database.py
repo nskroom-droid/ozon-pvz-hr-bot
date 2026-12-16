@@ -282,11 +282,25 @@ def get_vacancies_by_city(city: str):
 
 
 def get_active_vacancies(limit: int = 50):
+    """Все активные вакансии. LEFT JOIN — вакансии без ПВЗ тоже видны."""
     with db() as conn:
         return _rows(conn.execute(
-            "SELECT v.*, p.city, p.address FROM vacancies v "
-            "JOIN pvz_points p ON v.pvz_id = p.id "
+            "SELECT v.*, COALESCE(p.city, 'Екатеринбург') AS city, p.address "
+            "FROM vacancies v "
+            "LEFT JOIN pvz_points p ON v.pvz_id = p.id "
             "WHERE v.is_active = 1 ORDER BY v.created_at DESC LIMIT ?", (limit,)
+        ))
+
+
+def get_vacancies_by_owner(owner_id: int, limit: int = 50):
+    """Вакансии конкретного работодателя, новые сверху."""
+    with db() as conn:
+        return _rows(conn.execute(
+            "SELECT v.*, COALESCE(p.city, 'Екатеринбург') AS city, p.address "
+            "FROM vacancies v "
+            "LEFT JOIN pvz_points p ON v.pvz_id = p.id "
+            "WHERE v.is_active = 1 AND v.owner_id = ? "
+            "ORDER BY v.created_at DESC LIMIT ?", (owner_id, limit)
         ))
 
 
