@@ -241,7 +241,7 @@ async def cmd_cancel(message: Message, state: FSMContext):
 @router.message(F.text == kb.BTN_CREATE_VACANCY)
 async def menu_create_vacancy(message: Message, state: FSMContext):
     await state.clear()
-    if not is_admin(message.from_user.id):
+    if role_of(message.from_user.id) != "admin":
         await message.answer("⛔ Только для работодателей.")
         return
     city = "Екатеринбург"
@@ -258,7 +258,7 @@ async def menu_create_vacancy(message: Message, state: FSMContext):
 @router.message(F.text == kb.BTN_MY_VACANCIES)
 async def menu_my_vacancies(message: Message, state: FSMContext):
     await state.clear()
-    if not is_admin(message.from_user.id):
+    if role_of(message.from_user.id) != "admin":
         await message.answer("⛔ Только для работодателей.")
         return
     vacancies = get_vacancies_by_owner(message.from_user.id)
@@ -281,7 +281,7 @@ async def menu_my_vacancies(message: Message, state: FSMContext):
 @router.message(F.text == kb.BTN_STATS)
 async def menu_stats(message: Message, state: FSMContext):
     await state.clear()
-    if not is_admin(message.from_user.id):
+    if role_of(message.from_user.id) != "admin":
         await message.answer("⛔ Только для работодателей.")
         return
     await message.answer(
@@ -298,7 +298,7 @@ async def menu_stats(message: Message, state: FSMContext):
 @router.message(F.text == kb.BTN_PVZ_SEEKERS)
 async def menu_pvz_seekers(message: Message, state: FSMContext):
     await state.clear()
-    if not is_admin(message.from_user.id):
+    if role_of(message.from_user.id) != "admin":
         await message.answer("⛔ Только для работодателей.")
         return
     seekers = get_pvz_seekers()
@@ -463,7 +463,7 @@ async def admin_back_scities(callback: CallbackQuery):
 @router.message(F.text == kb.BTN_ADD_PVZ)
 async def menu_add_pvz(message: Message, state: FSMContext):
     await state.clear()
-    if not is_admin(message.from_user.id):
+    if role_of(message.from_user.id) != "admin":
         await message.answer("⛔ Только для работодателей.")
         return
     cities = get_cities()
@@ -616,7 +616,11 @@ async def cb_role(callback: CallbackQuery, state: FSMContext):
     role = callback.data.split(":", 1)[1]
     set_user_role(callback.from_user.id, role)
     label = "💼 Работодатель" if role == "admin" else "🔍 Соискатель"
-    await callback.message.edit_text(f"✅ Роль: <b>{label}</b>", parse_mode="HTML")
+    await callback.message.edit_text(
+        f"✅ Роль: <b>{label}</b>\n\n"
+        f"Меню обновлено — кнопки внизу теперь для этой роли.",
+        parse_mode="HTML",
+    )
     await callback.message.answer(
         "Главное меню:", reply_markup=kb.main_menu(role)
     )
