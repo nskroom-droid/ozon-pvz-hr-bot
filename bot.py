@@ -812,9 +812,9 @@ async def vac_md_back_cities(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
 
 
-@router.callback_query(VacancyForm.microdistrict, F.data.startswith("vmddd|"))
+@router.callback_query(VacancyForm.microdistrict, F.data.startswith("vmddd:"))
 async def vac_district(callback: CallbackQuery, state: FSMContext):
-    district = callback.data.split("|", 1)[1]
+    district = callback.data.split(":", 1)[1]
     data = await state.get_data()
     city = data.get("city") or "Екатеринбург"
     await callback.message.edit_text(
