@@ -243,6 +243,7 @@ def application_status_kb(aid: int) -> InlineKeyboardMarkup:
             InlineKeyboardButton(text="❌ Отклонить", callback_data=f"app:rejected:{aid}"),
         ],
         [InlineKeyboardButton(text="👁 Рассмотрен", callback_data=f"app:reviewed:{aid}")],
+        [InlineKeyboardButton(text="🗑 Удалить отклик", callback_data=f"appdelask:{aid}")],
     ])
 
 
