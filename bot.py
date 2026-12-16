@@ -202,19 +202,19 @@ async def cmd_start(message: Message, state: FSMContext):
 
     if current:
         label = "💼 Работодатель" if current == "admin" else "🔍 Соискатель"
-        header = (
+        await message.answer(
             f"👋 С возвращением, {message.from_user.first_name}!\n\n"
             f"Сейчас вы — <b>{label}</b>.\n"
-            f"📍 Екатеринбург."
+            f"📍 Екатеринбург.\n\n"
+            f"Главное меню:",
+            reply_markup=kb.main_menu(current),
+            parse_mode="HTML",
         )
-    else:
-        header = (
-            f"👋 Добро пожаловать, {message.from_user.first_name}!\n\n"
-            f"📍 Работаем по Екатеринбургу."
-        )
+        return
 
     await message.answer(
-        f"{header}\n\n"
+        f"👋 Добро пожаловать, {message.from_user.first_name}!\n\n"
+        f"📍 Работаем по Екатеринбургу.\n\n"
         f"<b>Кем вы хотите быть?</b>\n\n"
         f"🔍 <b>Соискатель</b> — найти работу, анкета, отклики\n"
         f"💼 <b>Работодатель</b> — вакансии, отклики, анкеты",
@@ -683,6 +683,19 @@ async def _menu_profile_disabled(message: Message, state: FSMContext):
 
 
 # ==================== 3. CALLBACK-КНОПКИ МЕНЮ ====================
+
+@router.callback_query(F.data == "start")
+async def cb_start(callback: CallbackQuery, state: FSMContext):
+    await state.clear()
+    await callback.message.edit_text(
+        "👋 <b>Кем вы хотите быть?</b>\n\n"
+        "🔍 <b>Соискатель</b> — найти работу, анкета, отклики\n"
+        "💼 <b>Работодатель</b> — вакансии, отклики, анкеты",
+        reply_markup=kb.role_kb(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
 
 @router.callback_query(F.data.startswith("role:"))
 async def cb_role(callback: CallbackQuery, state: FSMContext):
