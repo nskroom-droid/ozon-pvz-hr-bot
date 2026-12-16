@@ -59,6 +59,7 @@ from database import (
     get_vacancy_owner,
     has_applied,
     has_offered,
+    MAX_ACTIVE_VACANCIES,
     init_db,
     set_application_status,
     set_pvz_seeker_status,
@@ -322,9 +323,8 @@ async def menu_create_vacancy(message: Message, state: FSMContext):
         return
     if user_has_active_vacancy(message.from_user.id):
         await message.answer(
-            "⚠️ У вас уже есть активная вакансия.\n\n"
-            "Один пользователь — одна вакансия. Удалите текущую в «Мои вакансии», "
-            "чтобы создать новую.",
+            f"⚠️ У вас уже {MAX_ACTIVE_VACANCIES} активные вакансии — это максимум.\n\n"
+            f"Закройте одну в «Мои вакансии», чтобы создать новую.",
             reply_markup=kb.main_menu("admin"),
         )
         return

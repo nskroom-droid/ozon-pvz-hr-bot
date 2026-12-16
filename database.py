@@ -511,13 +511,21 @@ def user_has_active_seeker(user_id: int) -> bool:
         ).fetchone() is not None
 
 
-def user_has_active_vacancy(user_id: int) -> bool:
-    """Есть ли у пользователя неудалённая вакансия."""
+MAX_ACTIVE_VACANCIES = 3
+
+
+def count_user_active_vacancies(user_id: int) -> int:
+    """Сколько активных вакансий у работодателя."""
     with db() as conn:
         return conn.execute(
-            "SELECT 1 FROM vacancies WHERE owner_id = ? AND is_active = 1 LIMIT 1",
+            "SELECT COUNT(*) FROM vacancies WHERE owner_id = ? AND is_active = 1",
             (user_id,),
-        ).fetchone() is not None
+        ).fetchone()[0]
+
+
+def user_has_active_vacancy(user_id: int) -> bool:
+    """Достигнут ли лимит активных вакансий (MAX_ACTIVE_VACANCIES)."""
+    return count_user_active_vacancies(user_id) >= MAX_ACTIVE_VACANCIES
 
 
 def get_pvz_seekers(limit: int = 50):
