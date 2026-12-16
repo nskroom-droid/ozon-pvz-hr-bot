@@ -59,6 +59,7 @@ from database import (
     get_vacancy,
     get_vacancy_microdistricts,
     get_vacancy_owner,
+    update_vacancy,
     has_applied,
     has_offered,
     MAX_ACTIVE_VACANCIES,
@@ -95,6 +96,10 @@ class VacancyForm(StatesGroup):
     description = State()
     contact_name = State()
     contact_phone = State()
+
+
+class VacancyEdit(StatesGroup):
+    value = State()
 
 
 class PvzForm(StatesGroup):
@@ -1127,6 +1132,169 @@ async def vac_contact_phone(message: Message, state: FSMContext):
         reply_markup=kb.main_menu("admin"),
         parse_mode="HTML",
     )
+
+
+# ==================== 3.5 РЕДАКТИРОВАНИЕ ВАКАНСИИ ====================
+
+EDIT_LABELS = {
+    "title": "📛 Название",
+    "salary": "💰 Зарплата",
+    "schedule": "🕐 График",
+    "description": "📝 Описание",
+    "contact_name": "👤 Контактное лицо",
+    "contact_phone": "📱 Телефон",
+}
+
+
+def _vacancy_owner_ok(vid: int, uid: int) -> bool:
+    return get_vacancy_owner(vid) == uid
+
+
+@router.callback_query(F.data.startswith("vedit:"))
+async def vacancy_edit_menu(callback: CallbackQuery, state: FSMContext):
+    await state.clear()
+    vid = int(callback.data.split(":", 1)[1])
+    if not _vacancy_owner_ok(vid, callback.from_user.id):
+        await callback.answer("Вакансия не найдена", show_alert=True)
+        return
+    v = get_vacancy(vid)
+    if not v:
+        await callback.answer("Вакансия не найдена", show_alert=True)
+        return
+    await callback.message.edit_text(
+        f"✏️ <b>Редактирование вакансии</b>\n\n"
+        f"💼 {v['title']}\n"
+        f"💰 {texts.salary_range(v['salary_from'], v['salary_to'])}\n"
+        f"🕐 {v['schedule'] or '—'}\n\n"
+        f"Что изменить?",
+        reply_markup=kb.vacancy_edit_kb(vid),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("vedback:"))
+async def vacancy_edit_back(callback: CallbackQuery, state: FSMContext):
+    await state.clear()
+    vid = int(callback.data.split(":", 1)[1])
+    v = get_vacancy(vid)
+    if not v:
+        await callback.answer("Вакансия не найдена", show_alert=True)
+        return
+    await callback.message.edit_text(
+        f"💼 <b>{v['title']}</b> · {texts.salary_range(v['salary_from'], v['salary_to'])}\n"
+        f"{vac_location(v)}, {v.get('city') or 'Екатеринбург'}\n"
+        f"🕐 {v['schedule'] or '—'}",
+        reply_markup=kb.admin_vacancy_kb(vid),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("vedf:"))
+async def vacancy_edit_field(callback: CallbackQuery, state: FSMContext):
+    _, field, vid = callback.data.split(":")
+    vid = int(vid)
+    if not _vacancy_owner_ok(vid, callback.from_user.id):
+        await callback.answer("Вакансия не найдена", show_alert=True)
+        return
+    await state.update_data(edit_vid=vid, edit_field=field)
+    await state.set_state(VacancyEdit.value)
+
+    if field == "salary":
+        await callback.message.edit_text(
+            "💰 Введите зарплату:\n\n"
+            "<i>2000 — от 2000 ₽\n2000-3000 — диапазон</i>",
+            parse_mode="HTML",
+        )
+    elif field == "schedule":
+        await callback.message.edit_text("🕐 График работы:", reply_markup=kb.schedule_kb())
+    elif field == "contact_phone":
+        await callback.message.edit_text(
+            "📱 Введите номер телефона:\n<i>Например: +7 912 345-67-89</i>",
+            reply_markup=kb.phone_kb(),
+            parse_mode="HTML",
+        )
+    else:
+        await callback.message.edit_text(
+            f"{EDIT_LABELS.get(field, field)}\n\nВведите новое значение:"
+        )
+    await callback.answer()
+
+
+@router.callback_query(VacancyEdit.value, F.data.startswith("sch:"))
+async def vacancy_edit_schedule(callback: CallbackQuery, state: FSMContext):
+    data = await state.get_data()
+    vid = data.get("edit_vid")
+    await state.clear()
+    if not vid or not update_vacancy(vid, callback.from_user.id, schedule=callback.data.split(":", 1)[1]):
+        await callback.answer("Не удалось сохранить", show_alert=True)
+        return
+    await callback.message.edit_text("✅ График обновлён.")
+    await callback.answer()
+
+
+@router.message(VacancyEdit.value)
+async def vacancy_edit_value(message: Message, state: FSMContext):
+    data = await state.get_data()
+    vid, field = data.get("edit_vid"), data.get("edit_field")
+    if not vid or not field:
+        await state.clear()
+        return
+    text = (message.text or "").strip()
+    if message.contact and message.contact.phone_number:
+        text = message.contact.phone_number
+
+    if field == "title":
+        if not 2 <= len(text) <= 100:
+            await message.answer("❌ Название от 2 до 100 символов. Попробуйте ещё:")
+            return
+        ok = update_vacancy(vid, message.from_user.id, title=text)
+    elif field == "salary":
+        raw = text.replace(" ", "").replace("₽", "")
+        if "-" in raw:
+            a, b = raw.split("-", 1)
+            if not (a.isdigit() and b.isdigit()):
+                await message.answer("❌ Формат: 2000-3000 или одно число.")
+                return
+            ok = update_vacancy(vid, message.from_user.id,
+                                salary_from=int(a), salary_to=int(b))
+        elif raw.isdigit():
+            ok = update_vacancy(vid, message.from_user.id,
+                                salary_from=int(raw), salary_to=None)
+        else:
+            await message.answer("❌ Введите число или диапазон: 2000-3000.")
+            return
+    elif field == "contact_phone":
+        if not valid_phone(text):
+            await message.answer(
+                "❌ Номер не распознан. Нужны 11 цифр, начиная с 7 или 8.",
+                reply_markup=kb.phone_kb(),
+            )
+            return
+        ok = update_vacancy(vid, message.from_user.id,
+                            contact_phone=normalize_phone(text))
+    elif field == "contact_name":
+        if not 2 <= len(text) <= 60:
+            await message.answer("❌ Имя от 2 до 60 символов. Попробуйте ещё:")
+            return
+        ok = update_vacancy(vid, message.from_user.id, contact_name=text)
+    elif field == "description":
+        ok = update_vacancy(vid, message.from_user.id, description=text)
+    else:
+        ok = False
+
+    await state.clear()
+    if ok:
+        await message.answer(
+            "✅ Вакансия обновлена.",
+            reply_markup=kb.main_menu("admin"),
+        )
+    else:
+        await message.answer(
+            "❌ Не удалось сохранить изменения.",
+            reply_markup=kb.main_menu("admin"),
+        )
 
 
 # ==================== 4. СОСТОЯНИЯ: ПВЗ ====================
