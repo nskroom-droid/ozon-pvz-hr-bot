@@ -359,6 +359,26 @@ def get_vacancies_by_owner(owner_id: int, limit: int = 50):
         ))
 
 
+def update_vacancy(vid: int, owner_id: int, **fields) -> bool:
+    """Обновляет поля вакансии, только если она принадлежит этому работодателю."""
+    allowed = {"title", "salary_from", "salary_to", "schedule", "description",
+               "contact_name", "contact_phone", "microdistrict"}
+    sets, values = [], []
+    for key, value in fields.items():
+        if key in allowed:
+            sets.append(f"{key} = ?")
+            values.append(value)
+    if not sets:
+        return False
+    values.extend([vid, owner_id])
+    with db() as conn:
+        cur = conn.execute(
+            f"UPDATE vacancies SET {', '.join(sets)} WHERE id = ? AND owner_id = ?",
+            values,
+        )
+        return cur.rowcount > 0
+
+
 def close_vacancy(vid: int):
     with db() as conn:
         conn.execute("UPDATE vacancies SET is_active = 0 WHERE id = ?", (vid,))
