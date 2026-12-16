@@ -1389,21 +1389,38 @@ async def admin_apps(callback: CallbackQuery):
 async def admin_app_status(callback: CallbackQuery):
     _, status, aid = callback.data.split(":")
     aid = int(aid)
-    set_application_status(aid, status)
-    application = get_application(aid)
     label = texts.STATUS.get(status, status)
-    await callback.message.edit_text(
-        f"{label}\n\n💼 {application['title']}\n"
-        f"{vac_location(application)}, {application['city']}",
-        parse_mode="HTML",
-    )
+
+    if not set_application_status(aid, status):
+        await callback.answer("Отклик не найден", show_alert=True)
+        return
+
+    application = get_application(aid)
+    if not application:
+        await callback.answer("Отклик не найден", show_alert=True)
+        return
+
+    title = application.get("title") or "Вакансия"
+    city = application.get("city") or "Екатеринбург"
+    md = application.get("vac_md")
+    addr = application.get("address")
+    place = f"🏘 {md}" if md else (f"📍 {addr}" if addr else f"📍 {city}")
+
+    try:
+        await callback.message.edit_text(
+            f"{label}\n\n💼 <b>{title}</b>\n{place}, {city}",
+            parse_mode="HTML",
+        )
+    except Exception as e:
+        logger.warning("Не удалось обновить сообщение отклика: %s", e)
+
     await callback.answer("Готово")
     try:
         await callback.bot.send_message(
             application["user_id"],
             f"📢 Статус вашего отклика обновлён:\n\n"
-            f"💼 <b>{application['title']}</b>\n"
-            f"{vac_location(application)}, {application['city']}\n"
+            f"💼 <b>{title}</b>\n"
+            f"{place}, {city}\n"
             f"Статус: <b>{label}</b>",
             parse_mode="HTML",
         )
@@ -1424,9 +1441,15 @@ async def admin_seeker_status(callback: CallbackQuery):
     _, status, sid = callback.data.split(":")
     sid = int(sid)
     seeker = get_pvz_seeker(sid)
+    if not seeker:
+        await callback.answer("Анкета не найдена", show_alert=True)
+        return
     set_pvz_seeker_status(sid, status)
     label = texts.STATUS.get(status, status)
-    await callback.message.edit_text(f"Анкета: {label}")
+    try:
+        await callback.message.edit_text(f"Анкета: {label}")
+    except Exception as e:
+        logger.warning("Не удалось обновить сообщение анкеты: %s", e)
     await callback.answer("Готово")
 
     # Уведомляем соискателя о смене статуса анкеты
