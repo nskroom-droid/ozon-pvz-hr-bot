@@ -202,23 +202,21 @@ async def cmd_start(message: Message, state: FSMContext):
 
     if current:
         label = "💼 Работодатель" if current == "admin" else "🔍 Соискатель"
-        await message.answer(
+        header = (
             f"👋 С возвращением, {message.from_user.first_name}!\n\n"
             f"Сейчас вы — <b>{label}</b>.\n"
-            f"📍 Екатеринбург.\n\n"
-            f"Главное меню:",
-            reply_markup=kb.main_menu(current),
-            parse_mode="HTML",
+            f"📍 Екатеринбург."
         )
-        return
+    else:
+        header = (
+            f"👋 Добро пожаловать, {message.from_user.first_name}!\n\n"
+            f"📍 Работаем по Екатеринбургу."
+        )
 
     await message.answer(
-        f"👋 Добро пожаловать, {message.from_user.first_name}!\n\n"
-        f"📍 Работаем по Екатеринбургу.\n\n"
-        f"<b>Кем вы хотите быть?</b>\n\n"
-        f"🔍 <b>Соискатель</b> — найти работу, анкета, отклики\n"
-        f"💼 <b>Работодатель</b> — вакансии, отклики, анкеты",
-        reply_markup=kb.role_kb(),
+        f"{header}\n\n"
+        f"Нажмите «Начать», чтобы выбрать роль.",
+        reply_markup=kb.start_kb(),
         parse_mode="HTML",
     )
 
