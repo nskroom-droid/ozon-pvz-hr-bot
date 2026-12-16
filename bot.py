@@ -11,7 +11,7 @@ import logging
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher, F, Router
-from aiogram.types import BotCommand
+from aiogram.types import BotCommand, FSInputFile
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -1109,15 +1109,21 @@ async def job_vacancy(callback: CallbackQuery):
         await callback.message.delete()
     except Exception:
         pass
-    try:
-        await callback.message.answer_photo(
-            VACANCY_PHOTO,
-            caption=caption,
-            reply_markup=markup,
-            parse_mode="HTML",
-        )
-    except Exception:
-        logger.warning("Фото вакансии не отправилось, шлём текстом")
+    sent = False
+    if VACANCY_PHOTO.exists():
+        try:
+            await callback.message.answer_photo(
+                FSInputFile(str(VACANCY_PHOTO)),
+                caption=caption,
+                reply_markup=markup,
+                parse_mode="HTML",
+            )
+            sent = True
+        except Exception as exc:
+            logger.warning("Фото вакансии не отправилось: %s", exc)
+    else:
+        logger.warning("Файл фото не найден: %s", VACANCY_PHOTO)
+    if not sent:
         await callback.message.answer(caption, reply_markup=markup, parse_mode="HTML")
     await callback.answer()
 
