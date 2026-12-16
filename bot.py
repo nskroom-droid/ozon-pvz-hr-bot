@@ -193,6 +193,7 @@ async def safe_edit(message: Message, text: str, reply_markup=None, parse_mode="
 
 async def send_vacancy_card(message: Message, caption: str, reply_markup=None):
     """Карточка вакансии с фото «ВАКАНСИЯ»; без файла — обычный текст."""
+    logger.info("send_vacancy_card: файл=%s exists=%s", VACANCY_PHOTO, VACANCY_PHOTO.exists())
     if VACANCY_PHOTO.exists():
         try:
             await message.answer_photo(
@@ -201,11 +202,12 @@ async def send_vacancy_card(message: Message, caption: str, reply_markup=None):
                 reply_markup=reply_markup,
                 parse_mode="HTML",
             )
+            logger.info("send_vacancy_card: фото отправлено")
             return
         except Exception as exc:
-            logger.warning("Фото вакансии не отправилось: %s", exc)
+            logger.error("send_vacancy_card: фото НЕ отправлено: %r", exc, exc_info=True)
     else:
-        logger.warning("Файл фото не найден: %s", VACANCY_PHOTO)
+        logger.error("send_vacancy_card: файл не найден %s", VACANCY_PHOTO)
     await message.answer(caption, reply_markup=reply_markup, parse_mode="HTML")
 
 async def send_seeker_card(message: Message, text: str, reply_markup=None):
