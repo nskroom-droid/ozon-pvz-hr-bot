@@ -305,18 +305,37 @@ async def menu_employer_apps(message: Message, state: FSMContext):
             reply_markup=kb.main_menu("admin"),
         )
         return
+
+    # группируем по вакансиям, новые сверху
+    groups = {}
+    for a in apps:
+        groups.setdefault(a["vacancy_id"], []).append(a)
+
     new_count = sum(1 for a in apps if a["status"] == "new")
     await message.answer(
-        f"📄 <b>Отклики на ваши вакансии:</b> {len(apps)}"
+        f"📄 <b>Отклики на вакансии:</b> {len(apps)}"
+        f" · вакансий: <b>{len(groups)}</b>"
         + (f" · новых: <b>{new_count}</b>" if new_count else ""),
         parse_mode="HTML",
     )
-    for a in apps[:20]:
+
+    for vid, items in groups.items():
+        first = items[0]
+        title = first.get("title") or "Вакансия"
+        md = first.get("vac_md")
+        addr = first.get("address")
+        place = f"🏘 {md}" if md else (f"📍 {addr}" if addr else "📍 Екатеринбург")
         await message.answer(
-            texts.application_card(a),
-            reply_markup=kb.application_status_kb(a["id"]),
+            f"💼 <b>{title}</b>\n{place}\n"
+            f"👥 Откликов: <b>{len(items)}</b>",
             parse_mode="HTML",
         )
+        for a in items[:20]:
+            await message.answer(
+                texts.application_card(a),
+                reply_markup=kb.application_status_kb(a["id"]),
+                parse_mode="HTML",
+            )
 
 
 async def _menu_stats_disabled(message: Message, state: FSMContext):
