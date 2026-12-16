@@ -204,19 +204,22 @@ async def cmd_start(message: Message, state: FSMContext):
     if current:
         label = "💼 Работодатель" if current == "admin" else "🔍 Соискатель"
         header = (
-            f"👋 С возвращением, {message.from_user.first_name}!\n\n"
-            f"Сейчас вы — <b>{label}</b>.\n"
-            f"📍 Екатеринбург."
+            f"👋 <b>С возвращением, {message.from_user.first_name}!</b>\n\n"
+            f"Ваша роль: {label}\n"
+            f"📍 Екатеринбург"
         )
     else:
         header = (
-            f"👋 Добро пожаловать, {message.from_user.first_name}!\n\n"
-            f"📍 Работаем по Екатеринбургу."
+            f"👋 <b>Добро пожаловать, {message.from_user.first_name}!</b>\n\n"
+            f"📍 Работаем по Екатеринбургу"
         )
 
     await message.answer(
-        f"{header}\n\n"
-        f"Нажмите «Начать», чтобы выбрать роль.",
+        f"{header}\n"
+        f"➖➖➖➖➖➖➖➖\n\n"
+        f"<b>Ozon ПВЗ HR</b> — подбор персонала\n"
+        f"для пунктов выдачи заказов.\n\n"
+        f"Нажмите <b>«Начать»</b>, чтобы выбрать роль.",
         reply_markup=kb.start_kb(),
         parse_mode="HTML",
     )
@@ -687,9 +690,12 @@ async def _menu_profile_disabled(message: Message, state: FSMContext):
 async def cb_start(callback: CallbackQuery, state: FSMContext):
     await state.clear()
     await callback.message.edit_text(
-        "👋 <b>Кем вы хотите быть?</b>\n\n"
-        "🔍 <b>Соискатель</b> — найти работу, анкета, отклики\n"
-        "💼 <b>Работодатель</b> — вакансии, отклики, анкеты",
+        "🎯 <b>Кем вы хотите быть?</b>\n"
+        "➖➖➖➖➖➖➖➖\n\n"
+        "🔍 <b>Соискатель</b>\n"
+        "<i>найти работу, анкета, отклики</i>\n\n"
+        "💼 <b>Работодатель</b>\n"
+        "<i>вакансии, отклики, анкеты</i>",
         reply_markup=kb.role_kb(),
         parse_mode="HTML",
     )
@@ -703,12 +709,15 @@ async def cb_role(callback: CallbackQuery, state: FSMContext):
     set_user_role(callback.from_user.id, role)
     label = "💼 Работодатель" if role == "admin" else "🔍 Соискатель"
     await callback.message.edit_text(
-        f"✅ Роль: <b>{label}</b>\n\n"
-        f"Меню обновлено — кнопки внизу теперь для этой роли.",
+        f"✅ <b>Роль выбрана</b>\n"
+        f"➖➖➖➖➖➖➖➖\n\n"
+        f"Вы — {label}\n"
+        f"📍 Екатеринбург\n\n"
+        f"<i>Меню внизу обновлено.</i>",
         parse_mode="HTML",
     )
     await callback.message.answer(
-        "Главное меню:", reply_markup=kb.main_menu(role)
+        "🏠 <b>Главное меню</b>", reply_markup=kb.main_menu(role), parse_mode="HTML"
     )
     await callback.answer()
 
