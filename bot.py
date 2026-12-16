@@ -31,6 +31,7 @@ from database import (
     count_vacancies,
     create_application,
     delete_application,
+    delete_application_by_owner,
     create_pvz_seeker,
     user_has_active_seeker,
     user_has_active_vacancy,
@@ -713,7 +714,12 @@ async def menu_my_applications(message: Message, state: FSMContext):
 async def application_delete_ask(callback: CallbackQuery):
     aid = int(callback.data.split(":", 1)[1])
     app = get_application(aid)
-    if not app or app["user_id"] != callback.from_user.id:
+    if not app:
+        await callback.answer("Отклик не найден", show_alert=True)
+        return
+    uid = callback.from_user.id
+    is_owner = get_vacancy_owner(app["vacancy_id"]) == uid
+    if app["user_id"] != uid and not is_owner:
         await callback.answer("Отклик не найден", show_alert=True)
         return
     await callback.message.edit_text(
@@ -736,7 +742,8 @@ async def application_delete_cancel(callback: CallbackQuery):
 @router.callback_query(F.data.startswith("appdelyes:"))
 async def application_delete_confirm(callback: CallbackQuery):
     aid = int(callback.data.split(":", 1)[1])
-    if delete_application(aid, callback.from_user.id):
+    uid = callback.from_user.id
+    if delete_application(aid, uid) or delete_application_by_owner(aid, uid):
         await callback.message.edit_text("✅ Отклик удалён.")
     else:
         await callback.message.edit_text("❌ Отклик не найден или уже удалён.")
