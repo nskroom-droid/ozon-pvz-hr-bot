@@ -14,7 +14,7 @@ from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 import keyboards as kb
 import texts
@@ -44,9 +44,11 @@ from database import (
     get_user_applications,
     get_user_pvz_seekers,
     get_vacancies_by_city,
+    get_vacancies_by_microdistrict,
     get_vacancies_by_owner,
     get_vacancies_by_pvz,
     get_vacancy,
+    get_vacancy_microdistricts,
     get_vacancy_owner,
     has_applied,
     init_db,
@@ -359,10 +361,7 @@ async def menu_add_pvz(message: Message, state: FSMContext):
 @router.message(F.text == kb.BTN_FIND_JOB)
 async def menu_find_job(message: Message, state: FSMContext):
     await state.clear()
-    if not get_cities():
-        await message.answer("😔 Пока нет доступных вакансий.")
-        return
-    await message.answer("📍 Выберите город:", reply_markup=kb.cities_kb("jcity"))
+    await show_job_districts(message.answer)
 
 
 @router.message(F.text == kb.BTN_SEEKER_FORM)
@@ -771,6 +770,79 @@ async def pvz_address(message: Message, state: FSMContext):
 
 
 # ==================== 4. СОСТОЯНИЯ: ПОИСК РАБОТЫ ====================
+
+async def show_job_districts(send):
+    """Экран выбора района для соискателя. Город фиксирован — Екатеринбург."""
+    city = "Екатеринбург"
+    total = len(get_vacancies_by_city(city))
+    if not total:
+        await send(
+            f"📍 <b>{city}</b>\n\n"
+            f"😔 Активных вакансий пока нет.\n"
+            f"Загляните позже — новые появляются здесь сразу.",
+            parse_mode="HTML",
+        )
+        return
+    await send(
+        f"📍 <b>{city}</b>\n"
+        f"💼 Активных вакансий: <b>{total}</b>\n\n"
+        f"Выберите район:",
+        reply_markup=kb.districts_kb("jmd", "back:seekermenu", "◀️ Назад"),
+        parse_mode="HTML",
+    )
+
+
+@router.callback_query(F.data.startswith("jmdd:"))
+async def job_district(callback: CallbackQuery):
+    """Район → микрорайоны, в которых есть вакансии."""
+    district = callback.data.split(":", 1)[1]
+    city = "Екатеринбург"
+    have = set(get_vacancy_microdistricts(city))
+    items = [m for m in kb.district_microdistricts(district) if m in have]
+    if not items:
+        await callback.answer("В этом районе вакансий пока нет", show_alert=True)
+        return
+    rows = [[InlineKeyboardButton(text=f"🏘 {m}", callback_data=f"jmd2:{m}")] for m in items]
+    rows.append([InlineKeyboardButton(text="◀️ К районам", callback_data="back:jdistricts")])
+    await callback.message.edit_text(
+        f"📍 <b>{city}</b> → <b>{district}</b>\n\nВыберите микрорайон:",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "back:jdistricts")
+async def job_back_districts(callback: CallbackQuery):
+    await callback.message.delete()
+    await show_job_districts(callback.message.answer)
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("jmd2:"))
+async def job_microdistrict(callback: CallbackQuery):
+    """Вакансии выбранного микрорайона."""
+    md = callback.data.split(":", 1)[1]
+    city = "Екатеринбург"
+    vacancies = get_vacancies_by_microdistrict(md, city)
+    if not vacancies:
+        await callback.answer("Вакансий пока нет", show_alert=True)
+        return
+    await callback.message.edit_text(
+        f"🏘 <b>{md}</b>, {city}\n"
+        f"💼 Вакансий: <b>{len(vacancies)}</b>\n\n"
+        f"Нажмите на вакансию, чтобы открыть её.",
+        reply_markup=kb.back_kb("back:jdistricts", "◀️ К районам"),
+        parse_mode="HTML",
+    )
+    for i, v in enumerate(vacancies[:20], 1):
+        await callback.message.answer(
+            texts.vacancy_list_item(v, i),
+            reply_markup=kb.vacancy_open_kb(v["id"]),
+            parse_mode="HTML",
+        )
+    await callback.answer()
+
 
 @router.callback_query(F.data.startswith("jcity:"))
 async def job_city(callback: CallbackQuery):
