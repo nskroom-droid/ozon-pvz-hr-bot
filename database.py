@@ -408,9 +408,10 @@ def get_applications(vacancy_id: int):
 def get_application(aid: int):
     with db() as conn:
         return _row(conn.execute(
-            "SELECT a.*, v.title, p.city, p.address FROM applications a "
-            "JOIN vacancies v ON a.vacancy_id = v.id "
-            "JOIN pvz_points p ON v.pvz_id = p.id WHERE a.id = ?", (aid,)
+            "SELECT a.*, v.title, v.microdistrict AS vac_md, "
+            "       p.city, p.address FROM applications a "
+            "LEFT JOIN vacancies v ON a.vacancy_id = v.id "
+            "LEFT JOIN pvz_points p ON v.pvz_id = p.id WHERE a.id = ?", (aid,)
         ))
 
 
@@ -429,9 +430,10 @@ def get_user_applications(user_id: int):
         ))
 
 
-def set_application_status(aid: int, status: str):
+def set_application_status(aid: int, status: str) -> bool:
     with db() as conn:
-        conn.execute("UPDATE applications SET status = ? WHERE id = ?", (status, aid))
+        cur = conn.execute("UPDATE applications SET status = ? WHERE id = ?", (status, aid))
+        return cur.rowcount > 0
 
 
 def count_applications() -> int:
