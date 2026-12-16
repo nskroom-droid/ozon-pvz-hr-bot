@@ -406,7 +406,11 @@ def get_applications(vacancy_id: int):
 
 
 def get_applications_by_owner(owner_id: int, limit: int = 50):
-    """Все отклики на вакансии работодателя, новые сверху."""
+    """Все отклики на вакансии работодателя, новые сверху.
+
+    Если у вакансии не записан владелец (старые вакансии), отклик всё равно
+    показывается — иначе работодатель их не увидит.
+    """
     with db() as conn:
         return _rows(conn.execute(
             "SELECT a.*, v.title, v.microdistrict AS vac_md, "
@@ -421,7 +425,7 @@ def get_applications_by_owner(owner_id: int, limit: int = 50):
             "LEFT JOIN pvz_points p ON v.pvz_id = p.id "
             "LEFT JOIN users u ON a.user_id = u.telegram_id "
             "LEFT JOIN pvz_seekers s ON s.user_id = a.user_id "
-            "WHERE v.owner_id = ? "
+            "WHERE v.owner_id = ? OR v.owner_id IS NULL "
             "ORDER BY a.created_at DESC LIMIT ?", (owner_id, limit)
         ))
 
