@@ -101,6 +101,8 @@ def seeker_list_item(s: dict, index: int) -> str:
     return (
         f"{index}. <b>{s['name']}</b> · {STATUS.get(s.get('status'), '🆕')}\n"
         f"   📱 {s['phone']}\n"
+        f"   🏙 {s.get('city') or 'Екатеринбург'}"
+        f"{', ' + s['microdistrict'] if s.get('microdistrict') else ''}\n"
         f"   🎂 {s.get('birth_date') or '—'} · 🪪 {CITIZENSHIP.get(s.get('citizenship'), '—')}\n"
         f"   💼 Опыт: {EXPERIENCE.get(s.get('experience'), '—')} · "
         f"🕐 {SHIFTS.get(s.get('shifts'), '—')}\n"
