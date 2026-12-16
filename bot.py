@@ -1317,9 +1317,9 @@ async def seeker_birth_date(message: Message, state: FSMContext):
     )
 
 
-@router.callback_query(SeekerForm.city, F.data.startswith("smddd|"))
+@router.callback_query(SeekerForm.city, F.data.startswith("smddd:"))
 async def seeker_district(callback: CallbackQuery, state: FSMContext):
-    district = callback.data.split("|", 1)[1]
+    district = callback.data.split(":", 1)[1]
     await callback.message.edit_text(
         f"📍 <b>Екатеринбург</b> → <b>{district} район</b>\n\n"
         f"2️⃣ Выберите <b>микрорайон</b>:",
@@ -1341,7 +1341,7 @@ async def seeker_back_districts(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
 
 
-@router.callback_query(SeekerForm.city, F.data.startswith("smdd:"))
+@router.callback_query(SeekerForm.city, F.data.startswith("smdmd:"))
 async def seeker_microdistrict(callback: CallbackQuery, state: FSMContext):
     md = callback.data.split(":", 1)[1]
     await state.update_data(microdistrict=md, city="Екатеринбург")
