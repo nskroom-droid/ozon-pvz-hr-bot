@@ -191,22 +191,25 @@ async def safe_edit(message: Message, text: str, reply_markup=None, parse_mode="
             pass
         await message.answer(text, reply_markup=reply_markup, parse_mode=parse_mode)
 
-async def send_vacancy_card(message: Message, caption: str, reply_markup=None):
-    """Карточка вакансии с фото «ВАКАНСИЯ»; без файла — обычный текст."""
+async def send_vacancy_card(send, caption: str, reply_markup=None):
+    """Карточка вакансии с фото «ВАКАНСИЯ»; без файла — обычный текст.
+
+    send — вызываемая функция отправки (message.answer / callback.message.answer).
+    """
     if VACANCY_PHOTO.exists():
         try:
-            await message.answer_photo(
-                FSInputFile(str(VACANCY_PHOTO)),
-                caption=caption,
+            await send(
+                caption,
                 reply_markup=reply_markup,
                 parse_mode="HTML",
+                photo=FSInputFile(str(VACANCY_PHOTO)),
             )
             return
         except Exception as exc:
             logger.warning("Фото вакансии не отправилось: %s", exc)
     else:
         logger.warning("Файл фото не найден: %s", VACANCY_PHOTO)
-    await message.answer(caption, reply_markup=reply_markup, parse_mode="HTML")
+    await send(caption, reply_markup=reply_markup, parse_mode="HTML")
 
 async def send_seeker_card(message: Message, text: str, reply_markup=None):
     """Карточка анкеты с фото «АНКЕТА»; без файла — обычный текст."""
@@ -1104,7 +1107,7 @@ async def job_city(callback: CallbackQuery):
     # Каждая вакансия — отдельным сообщением
     for i, v in enumerate(vacancies[:20], 1):
         await send_vacancy_card(
-            callback.message,
+            callback.message.answer,
             texts.vacancy_list_item(v, i),
             reply_markup=kb.vacancy_open_kb(
                 v["id"], has_applied(v["id"], callback.from_user.id)
