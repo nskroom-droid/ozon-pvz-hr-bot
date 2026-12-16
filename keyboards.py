@@ -232,7 +232,21 @@ def confirm_app_delete_kb(aid: int) -> InlineKeyboardMarkup:
 def admin_vacancy_kb(vid: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="👥 Отклики", callback_data=f"apps:{vid}")],
+        [InlineKeyboardButton(text="✏️ Редактировать", callback_data=f"vedit:{vid}")],
         [InlineKeyboardButton(text="🚫 Закрыть вакансию", callback_data=f"close:{vid}")],
+    ])
+
+
+def vacancy_edit_kb(vid: int) -> InlineKeyboardMarkup:
+    """Что редактировать в вакансии."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📛 Название", callback_data=f"vedf:title:{vid}")],
+        [InlineKeyboardButton(text="💰 Зарплата", callback_data=f"vedf:salary:{vid}")],
+        [InlineKeyboardButton(text="🕐 График", callback_data=f"vedf:schedule:{vid}")],
+        [InlineKeyboardButton(text="📝 Описание", callback_data=f"vedf:description:{vid}")],
+        [InlineKeyboardButton(text="👤 Контактное лицо", callback_data=f"vedf:contact_name:{vid}")],
+        [InlineKeyboardButton(text="📱 Телефон", callback_data=f"vedf:contact_phone:{vid}")],
+        [InlineKeyboardButton(text="◀️ Назад", callback_data=f"vedback:{vid}")],
     ])
 
 
