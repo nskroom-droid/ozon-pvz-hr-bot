@@ -276,7 +276,7 @@ def districts_kb(prefix: str, back: str,
                  back_text: str = "◀️ Назад") -> InlineKeyboardMarkup:
     """8 блоков районов Екатеринбурга — по кнопке на блок."""
     rows = [
-        [InlineKeyboardButton(text=f"📍 {d['name']}", callback_data=f"{prefix}dd|{d['name']}")]
+        [InlineKeyboardButton(text=f"📍 {d['name']} район", callback_data=f"{prefix}dd|{d['name']}")]
         for d in _load_districts()
     ]
     rows.append([InlineKeyboardButton(text=back_text, callback_data=back)])
@@ -313,6 +313,6 @@ def microdistricts_kb(prefix: str, back: str,
         [InlineKeyboardButton(text=f"🏘 {m}", callback_data=f"{prefix}:{m}")]
         for m in items
     ]
-    rows.append([InlineKeyboardButton(text="◀️ К районам", callback_data=f"{prefix}back")])
+    rows.append([InlineKeyboardButton(text="🔄 Другой район", callback_data=f"{prefix}back")])
     rows.append([InlineKeyboardButton(text=back_text, callback_data=back)])
     return InlineKeyboardMarkup(inline_keyboard=rows)
