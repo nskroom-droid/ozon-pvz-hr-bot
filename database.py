@@ -77,7 +77,8 @@ CREATE TABLE IF NOT EXISTS vacancies (
     contact_phone TEXT,
     is_active     INTEGER DEFAULT 1,
     owner_id      INTEGER,
-    created_at    TEXT DEFAULT (datetime('now'))
+    created_at    TEXT DEFAULT (datetime('now')),
+    microdistrict TEXT
 );
 
 CREATE TABLE IF NOT EXISTS applications (
@@ -233,13 +234,23 @@ def create_vacancy(pvz_id, title: str, salary_from=None, salary_to=None,
                    schedule=None, description=None, contact_name=None,
                    contact_phone=None, owner_id=None, microdistrict=None) -> int:
     with db() as conn:
-        cur = conn.execute(
-            "INSERT INTO vacancies (pvz_id, title, salary_from, salary_to, schedule, "
-            "description, contact_name, contact_phone, owner_id, microdistrict) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (pvz_id, title, salary_from, salary_to, schedule, description,
-             contact_name, contact_phone, owner_id, microdistrict),
-        )
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(vacancies)")}
+        if "microdistrict" in cols:
+            cur = conn.execute(
+                "INSERT INTO vacancies (pvz_id, title, salary_from, salary_to, schedule, "
+                "description, contact_name, contact_phone, owner_id, microdistrict) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (pvz_id, title, salary_from, salary_to, schedule, description,
+                 contact_name, contact_phone, owner_id, microdistrict),
+            )
+        else:
+            cur = conn.execute(
+                "INSERT INTO vacancies (pvz_id, title, salary_from, salary_to, schedule, "
+                "description, contact_name, contact_phone, owner_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (pvz_id, title, salary_from, salary_to, schedule, description,
+                 contact_name, contact_phone, owner_id),
+            )
         return cur.lastrowid
 
 
