@@ -464,6 +464,15 @@ def get_user_applications(user_id: int):
         ))
 
 
+def delete_application(aid: int, user_id: int) -> bool:
+    """Удаляет отклик, только если он принадлежит этому пользователю."""
+    with db() as conn:
+        cur = conn.execute(
+            "DELETE FROM applications WHERE id = ? AND user_id = ?", (aid, user_id)
+        )
+        return cur.rowcount > 0
+
+
 def set_application_status(aid: int, status: str) -> bool:
     with db() as conn:
         cur = conn.execute("UPDATE applications SET status = ? WHERE id = ?", (status, aid))
