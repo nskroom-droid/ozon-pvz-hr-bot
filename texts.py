@@ -39,11 +39,11 @@ def vacancy_list_item(v: dict, index: int) -> str:
     """Строка списка вакансий города."""
     loc = v.get("microdistrict") or v.get("address") or "—"
     return (
-        f"{index}. <b>{v['title']}</b>\n"
-        f"   📍 {loc}\n"
-        f"   💰 {salary_range(v.get('salary_from'), v.get('salary_to'))} · "
+        f"💼 <b>{v['title']}</b>\n\n"
+        f"📍 {loc}, {v.get('city') or 'Екатеринбург'}\n"
+        f"💰 {salary_range(v.get('salary_from'), v.get('salary_to'))}\n"
         f"🕐 {v.get('schedule') or '—'}\n"
-        f"   🗓 {created_at(v.get('created_at'))}"
+        f"🗓 Опубликована: {created_at(v.get('created_at'))}"
     )
 
 
