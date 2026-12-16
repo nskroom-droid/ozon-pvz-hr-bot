@@ -76,6 +76,25 @@ def vacancy_created(v: dict, pvz: dict, vid: int) -> str:
     )
 
 
+_DISTRICTS_CACHE = None
+
+
+def district_of(microdistrict: str | None) -> str:
+    """Район Екатеринбурга по названию микрорайона."""
+    global _DISTRICTS_CACHE
+    if not microdistrict:
+        return "—"
+    if _DISTRICTS_CACHE is None:
+        import json, os
+        path = os.path.join(os.path.dirname(__file__), "data", "microdistricts.json")
+        with open(path, encoding="utf-8") as f:
+            _DISTRICTS_CACHE = json.load(f)["districts"]
+    for d in _DISTRICTS_CACHE:
+        if microdistrict in d["microdistricts"]:
+            return d["name"]
+    return "—"
+
+
 def pvz_seeker_card(s: dict) -> str:
     """Карточка анкеты «Ищу работу в ПВЗ»."""
     salary = f"{s['salary_want']} ₽" if s.get("salary_want") else "—"
@@ -85,6 +104,7 @@ def pvz_seeker_card(s: dict) -> str:
         f"🎂 {s.get('birth_date') or '—'}\n"
         f"🏙 {s.get('city') or 'Екатеринбург'}"
         f"{', ' + s['microdistrict'] if s.get('microdistrict') else ''}\n"
+        f"🏘 Район: {district_of(s.get('microdistrict'))}\n"
         f"💼 Опыт: {EXPERIENCE.get(s.get('experience'), '—')}\n"
         f"🪪 Гражданство: {CITIZENSHIP.get(s.get('citizenship'), '—')}\n"
         f"🕐 Смены: {SHIFTS.get(s.get('shifts'), '—')}\n"
@@ -142,21 +162,13 @@ def my_application_card(a: dict) -> str:
 
 
 def application_card(a: dict) -> str:
-    """Полная карточка отклика: вакансия + анкета соискателя + письмо, одним блоком."""
+    """Полная карточка отклика: анкета соискателя + сопроводительное письмо."""
     tg_name = a.get("first_name") or a.get("username") or "Аноним"
     username = f" (@{a['username']})" if a.get("username") else ""
     name = a.get("s_name") or tg_name
     salary = f"{a['s_salary']} ₽" if a.get("s_salary") else "—"
 
-    title = a.get("title") or "Вакансия"
-    md = a.get("vac_md")
-    addr = a.get("address")
-    place = f"🏘 {md}" if md else (f"📍 {addr}" if addr else "📍 Екатеринбург")
-
     lines = [
-        f"💼 <b>{title}</b>",
-        place,
-        "➖➖➖➖➖➖➖➖",
         f"{STATUS.get(a['status'], '🆕')} <b>{name}</b>",
         f"✈️ Telegram: {tg_name}{username}",
         f"📱 {a.get('s_phone') or '—'}",
@@ -174,5 +186,5 @@ def application_card(a: dict) -> str:
         f"🗓 {created_at(a.get('created_at'))}",
     ]
     if not a.get("s_name"):
-        lines.insert(4, "⚠️ Анкета не заполнена")
+        lines.insert(1, "⚠️ Анкета не заполнена")
     return "\n".join(lines)
