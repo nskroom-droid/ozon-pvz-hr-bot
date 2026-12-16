@@ -29,6 +29,7 @@ from database import (
     count_vacancies,
     create_application,
     create_pvz_seeker,
+    create_seeker_offer,
     create_vacancy,
     delete_pvz_seeker,
     get_active_vacancies,
@@ -51,6 +52,7 @@ from database import (
     get_vacancy_microdistricts,
     get_vacancy_owner,
     has_applied,
+    has_offered,
     init_db,
     set_application_status,
     set_pvz_seeker_status,
@@ -91,6 +93,10 @@ class ApplyForm(StatesGroup):
     cover = State()
 
 
+class OfferForm(StatesGroup):
+    message = State()
+
+
 class SeekerForm(StatesGroup):
     name = State()
     phone = State()
@@ -119,8 +125,38 @@ def role_of(uid: int) -> str:
     return "admin" if is_admin(uid) else "applicant"
 
 
+def normalize_phone(text: str):
+    """Приводит номер к +7XXXXXXXXXX. Возвращает None, если номер неверный."""
+    digits = "".join(ch for ch in (text or "") if ch.isdigit())
+    if len(digits) == 11 and digits[0] in "78":
+        return "+7" + digits[1:]
+    if len(digits) == 10 and digits[0] == "9":
+        return "+7" + digits
+    return None
+
+
 def valid_phone(text: str) -> bool:
-    return len("".join(ch for ch in text if ch.isdigit())) >= 10
+    return normalize_phone(text) is not None
+
+
+def parse_birth_date(text: str):
+    """Строгая проверка даты рождения ДД.ММ.ГГГГ. Возвращает строку или None."""
+    import re as _re
+    from datetime import date as _date
+    value = (text or "").strip()
+    m = _re.fullmatch(r"(\d{2})\.(\d{2})\.(\d{4})", value)
+    if not m:
+        return None
+    day, month, year = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    try:
+        born = _date(year, month, day)
+    except ValueError:
+        return None
+    today = _date.today()
+    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    if age < 14 or age > 80:
+        return None
+    return born.strftime("%d.%m.%Y")
 
 
 async def notify_group(bot: Bot, text: str):
@@ -277,7 +313,7 @@ async def menu_pvz_seekers(message: Message, state: FSMContext):
     for i, s in enumerate(seekers[:20], 1):
         await message.answer(
             texts.seeker_list_item(s, i),
-            reply_markup=kb.seeker_open_kb(s["id"]) if hasattr(kb, "seeker_open_kb") else None,
+            reply_markup=kb.seeker_offer_kb(s["id"]),
             parse_mode="HTML",
         )
 
@@ -307,6 +343,94 @@ async def admin_seekers_city(callback: CallbackQuery):
         parse_mode="HTML",
     )
     await callback.answer()
+
+
+async def _send_offer(message: Message, state: FSMContext, employer, text):
+    """Сохраняет отклик и уведомляет соискателя."""
+    data = await state.get_data()
+    sid = data.get("offer_seeker_id")
+    seeker = get_pvz_seeker(sid) if sid else None
+    if not seeker:
+        await state.clear()
+        await message.answer("❌ Анкета не найдена. Откройте «🏪 Анкеты соискателей» заново.")
+        return
+
+    mine = get_vacancies_by_owner(employer.id)
+    vacancy_id = mine[0]["id"] if mine else None
+
+    create_seeker_offer(sid, seeker["user_id"], employer.id,
+                        vacancy_id=vacancy_id, message=text)
+    await state.clear()
+
+    contact = f"@{employer.username}" if employer.username else f"ID {employer.id}"
+    body = (
+        f"✉️ <b>Вам откликнулся работодатель!</b>\n\n"
+        f"Анкета: <b>{seeker['name']}</b>\n"
+        f"Контакт работодателя: {contact}\n"
+    )
+    if text:
+        body += f"\n💬 {text}"
+    try:
+        await message.bot.send_message(seeker["user_id"], body, parse_mode="HTML")
+    except Exception as e:
+        logger.warning("Не удалось уведомить соискателя %s: %s", seeker["user_id"], e)
+
+    await message.answer(
+        f"✅ Отклик отправлен соискателю <b>{seeker['name']}</b>.",
+        reply_markup=kb.main_menu("admin"),
+        parse_mode="HTML",
+    )
+
+
+@router.callback_query(F.data.startswith("soffer:"))
+async def seeker_offer(callback: CallbackQuery, state: FSMContext):
+    """Работодатель откликается на анкету соискателя."""
+    sid = int(callback.data.split(":", 1)[1])
+    seeker = get_pvz_seeker(sid)
+    if not seeker:
+        await callback.answer("Анкета не найдена", show_alert=True)
+        return
+    if seeker["user_id"] == callback.from_user.id:
+        await callback.answer("Это ваша анкета", show_alert=True)
+        return
+    if has_offered(sid, callback.from_user.id):
+        await callback.answer("Вы уже откликнулись на эту анкету", show_alert=True)
+        return
+
+    await state.update_data(offer_seeker_id=sid)
+    await state.set_state(OfferForm.message)
+    await callback.message.answer(
+        f"✉️ Отклик на анкету <b>{seeker['name']}</b>\n\n"
+        f"Напишите сообщение соискателю — вакансия, адрес ПВЗ, график, зарплата.\n"
+        f"Или нажмите «Пропустить» — соискатель получит ваш контакт.",
+        reply_markup=kb.offer_skip_kb(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(OfferForm.message, F.data == "oskip")
+async def seeker_offer_skip(callback: CallbackQuery, state: FSMContext):
+    await callback.message.edit_reply_markup(reply_markup=None)
+    await _send_offer(callback.message, state, callback.from_user, None)
+    await callback.answer()
+
+
+@router.message(OfferForm.message)
+async def seeker_offer_message(message: Message, state: FSMContext):
+    data = await state.get_data()
+    sid = data.get("offer_seeker_id")
+    seeker = get_pvz_seeker(sid) if sid else None
+    if not seeker:
+        await state.clear()
+        await message.answer("❌ Анкета не найдена. Откройте «🏪 Анкеты соискателей» заново.")
+        return
+
+    text = (message.text or "").strip()
+    if len(text) < 3:
+        await message.answer("❌ Слишком коротко. Напишите сообщение или нажмите «Пропустить».")
+        return
+    await _send_offer(message, state, message.from_user, text)
 
 
 @router.callback_query(F.data == "back:adminmenu")
@@ -1012,14 +1136,15 @@ async def seeker_phone(message: Message, state: FSMContext):
     phone = (message.text or "").strip()
     if message.contact and message.contact.phone_number:
         phone = message.contact.phone_number
-    if not valid_phone(phone):
+    normalized = normalize_phone(phone)
+    if not normalized:
         await message.answer(
-            "❌ Номер слишком короткий. Введите телефон ещё раз:\n"
-            "<i>Например: +7 912 345-67-89</i>",
+            "❌ Неверный номер. Нужно 11 цифр, начиная с +7.\n"
+            "<i>Например: +7 912 345-67-89 или 89123456789</i>",
             parse_mode="HTML",
         )
         return
-    await state.update_data(phone=phone)
+    await state.update_data(phone=normalized)
     await state.set_state(SeekerForm.birth_date)
     await message.answer("Шаг 3 из 10. 🎂 Дата рождения (например: 15.03.1995):")
 
@@ -1027,10 +1152,15 @@ async def seeker_phone(message: Message, state: FSMContext):
 @router.message(SeekerForm.birth_date)
 async def seeker_birth_date(message: Message, state: FSMContext):
     value = (message.text or "").strip()
-    if len(value) < 6:
-        await message.answer("❌ Введите дату, например 15.03.1995:")
+    parsed = parse_birth_date(value)
+    if not parsed:
+        await message.answer(
+            "❌ Неверная дата. Введите в формате <b>ДД.ММ.ГГГГ</b>, например 15.03.1995.\n"
+            "<i>Возраст — от 14 до 80 лет.</i>",
+            parse_mode="HTML",
+        )
         return
-    await state.update_data(birth_date=value, city="Екатеринбург")
+    await state.update_data(birth_date=parsed, city="Екатеринбург")
     await state.set_state(SeekerForm.city)
     await message.answer(
         "Шаг 4 из 10. 🏙 <b>Екатеринбург</b>\n\nВыберите район, где ищете работу:",
