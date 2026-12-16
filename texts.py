@@ -142,13 +142,21 @@ def my_application_card(a: dict) -> str:
 
 
 def application_card(a: dict) -> str:
-    """Полная карточка отклика: анкета соискателя + сопроводительное письмо."""
+    """Полная карточка отклика: вакансия + анкета соискателя + письмо, одним блоком."""
     tg_name = a.get("first_name") or a.get("username") or "Аноним"
     username = f" (@{a['username']})" if a.get("username") else ""
     name = a.get("s_name") or tg_name
     salary = f"{a['s_salary']} ₽" if a.get("s_salary") else "—"
 
+    title = a.get("title") or "Вакансия"
+    md = a.get("vac_md")
+    addr = a.get("address")
+    place = f"🏘 {md}" if md else (f"📍 {addr}" if addr else "📍 Екатеринбург")
+
     lines = [
+        f"💼 <b>{title}</b>",
+        place,
+        "➖➖➖➖➖➖➖➖",
         f"{STATUS.get(a['status'], '🆕')} <b>{name}</b>",
         f"✈️ Telegram: {tg_name}{username}",
         f"📱 {a.get('s_phone') or '—'}",
@@ -166,5 +174,5 @@ def application_card(a: dict) -> str:
         f"🗓 {created_at(a.get('created_at'))}",
     ]
     if not a.get("s_name"):
-        lines.insert(1, "⚠️ Анкета не заполнена")
+        lines.insert(4, "⚠️ Анкета не заполнена")
     return "\n".join(lines)
