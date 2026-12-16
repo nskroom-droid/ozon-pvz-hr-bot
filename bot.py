@@ -235,7 +235,7 @@ async def cmd_help(message: Message):
             f"{kb.BTN_SEEKER_FORM} — анкета для работы в ПВЗ\n"
             f"{kb.BTN_MY_SEEKER_FORMS} — ваши анкеты\n"
             f"{kb.BTN_MY_APPLICATIONS} — ваши отклики\n"
-            f"{kb.BTN_PROFILE} — профиль\n\n"
+            f"\n"
             "/start — меню\n/cancel — отменить"
         )
     await message.answer(text, parse_mode="HTML")
@@ -644,6 +644,14 @@ async def menu_switch_role(message: Message, state: FSMContext):
 @router.message(F.text == kb.BTN_PROFILE)
 async def menu_profile(message: Message, state: FSMContext):
     await state.clear()
+    await message.answer(
+        "👤 Профиль убран из меню.\n\n"
+        "Ваши данные — в анкете «Анкета ищу работу».",
+        reply_markup=kb.main_menu(role_of(message.from_user.id)),
+    )
+
+
+async def _menu_profile_disabled(message: Message, state: FSMContext):
     user = get_user(message.from_user.id)
     if not user:
         await message.answer("Профиль не найден. Нажмите /start")
