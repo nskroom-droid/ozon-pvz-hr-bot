@@ -1,0 +1,15 @@
+[Unit]
+Description=Ozon PVZ HR bot + API
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/ozon-pvz-hr-bot
+EnvironmentFile=/opt/ozon-pvz-hr-bot/.env
+ExecStart=/opt/ozon-pvz-hr-bot/venv/bin/python server.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

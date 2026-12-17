@@ -1,18 +1,9 @@
-"""Конфигурация приложения."""
 import os
-from dotenv import load_dotenv
 
-load_dotenv()
-
-BOT_TOKEN: str = os.getenv("BOT_TOKEN", "")
-
-ADMIN_IDS: list[int] = [
-    int(x.strip()) for x in os.getenv("ADMIN_IDS", "").split(",")
-    if x.strip().lstrip("-").isdigit()
-]
-
-_group = os.getenv("GROUP_CHAT_ID", "").strip()
-GROUP_CHAT_ID: int | None = int(_group) if _group.lstrip("-").isdigit() else None
-
-DATABASE_PATH: str = os.getenv("DATABASE_PATH", "data/bot.db")
-PVZ_DATA_PATH: str = os.getenv("PVZ_DATA_PATH", "data/pvz_sverdlovsk.json")
+BOT_TOKEN = os.getenv("BOT_TOKEN", "")
+HR_CHAT_ID = int(os.getenv("HR_CHAT_ID", "0"))
+DB_PATH = os.getenv("DB_PATH", "pvz_hr.db")
+HOST = os.getenv("HOST", "0.0.0.0")
+PORT = int(os.getenv("PORT", "8080"))
+INIT_DATA_TTL = 86400  # сутки
+HR_SECRET = os.getenv("HR_SECRET", "")  # X-HR-Secret для HR-эндпоинтов

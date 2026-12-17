@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ozon ПВЗ — HR</title>
+<meta name="description" content="Мини-приложение для найма в ПВЗ Ozon: анкета кандидата и вакансии.">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:#0a0c10; --bg2:#0f1218; --card:#151922; --card2:#1c212c; --line:#252b38;
+  --txt:#eef1f6; --muted:#7f8899; --accent:#005bff; --accent2:#3d8bff;
+  --ok:#2ecc71; --warn:#ffb020; --radius:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-size:15px; line-height:1.45;
+  padding:0 0 calc(84px + env(safe-area-inset-bottom));
+  min-height:100vh; overflow-x:hidden;
+}
+/* ---------- SPLASH ---------- */
+#splash{
+  position:fixed; inset:0; z-index:100; background:var(--bg);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:24px; overflow:hidden;
+  transition:opacity .7s ease, visibility .7s;
+}
+#splash.hide{opacity:0; visibility:hidden}
+.sp-bg{position:absolute; inset:0; overflow:hidden; pointer-events:none}
+.sp-orb{position:absolute; border-radius:50%; filter:blur(46px); opacity:.55}
+.sp-orb.o1{width:300px;height:300px;background:#005bff;top:-90px;left:-70px;animation:drift1 14s ease-in-out infinite}
+.sp-orb.o2{width:260px;height:260px;background:#00d4ff;bottom:-80px;right:-60px;animation:drift2 17s ease-in-out infinite}
+.sp-orb.o3{width:200px;height:200px;background:#7b5cff;top:45%;left:55%;animation:drift3 20s ease-in-out infinite;opacity:.35}
+@keyframes drift1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(40px,50px) scale(1.15)}}
+@keyframes drift2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-50px,-40px) scale(1.2)}}
+@keyframes drift3{0%,100%{transform:translate(0,0)}50%{transform:translate(-70px,40px)}}
+.sp-grid{
+  position:absolute; inset:0;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:34px 34px; opacity:.35;
+  mask-image:radial-gradient(circle at 50% 45%,#000 0%,transparent 72%);
+  -webkit-mask-image:radial-gradient(circle at 50% 45%,#000 0%,transparent 72%);
+}
+.sp-body{position:relative; display:flex; flex-direction:column; align-items:center; width:100%; max-width:360px}
+
+.sp-logo{position:relative; width:84px; height:84px}
+.sp-logo svg{width:100%; height:100%; filter:drop-shadow(0 14px 34px rgba(0,91,255,.5))}
+.sp-foot{
+  position:absolute; bottom:26px; font-size:10.5px; color:var(--muted); opacity:.7;
+  animation:up .8s .8s both;
+}
+
+
+.sp-title{position:relative; margin:22px 0 5px; font-size:21px; font-weight:800; letter-spacing:-.5px; animation:up .8s .15s both}
+.sp-sub{position:relative; color:var(--muted); font-size:12.5px; margin:0 0 26px; animation:up .8s .28s both}
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.sp-stats{display:flex; gap:8px; width:100%; animation:up .8s .4s both}
+.sp-stat{flex:1; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 6px; text-align:center; backdrop-filter:blur(8px)}
+.sp-stat .num{font-size:19px; font-weight:800; letter-spacing:-.6px; color:var(--accent2); font-variant-numeric:tabular-nums}
+.sp-stat .lbl{font-size:10px; color:var(--muted); margin-top:3px; line-height:1.2}
+
+/* logo pulse */
+.sp-logo{animation:logoIn .9s cubic-bezier(.2,.9,.3,1.3) both, logoBreath 2.8s 1s ease-in-out infinite}
+@keyframes logoBreath{
+  0%,100%{transform:scale(1); filter:drop-shadow(0 14px 34px rgba(0,91,255,.45))}
+  50%{transform:scale(1.07); filter:drop-shadow(0 18px 46px rgba(0,140,255,.75))}
+}
+.sp-logo-ring{
+  position:absolute; inset:-14px; border-radius:32px; border:1.5px solid rgba(0,140,255,.4);
+  animation:ringPulse 2.8s ease-out infinite;
+}
+.sp-logo-ring.r2{animation-delay:1.4s}
+@keyframes ringPulse{0%{transform:scale(.85);opacity:.85}100%{transform:scale(1.5);opacity:0}}
+
+/* ---------- APP ---------- */
+header{
+  position:sticky; top:0; z-index:10;
+  background:rgba(10,12,16,.9); backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+  padding:14px 16px 12px;
+}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{
+  width:34px;height:34px;border-radius:10px;flex:0 0 auto;
+  background:linear-gradient(135deg,var(--accent),#00a2ff);
+  display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:13px;letter-spacing:-.8px;color:#fff;
+  box-shadow:0 4px 14px rgba(0,91,255,.35);
+}
+.logo svg{width:22px;height:22px;display:block}
+.brand h1{font-size:16px;margin:0;font-weight:700;letter-spacing:-.2px}
+.brand p{margin:0;font-size:12px;color:var(--muted)}
+main{padding:16px}
+.screen{display:none;animation:fade .2s ease}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h2{font-size:19px;margin:0 0 4px;letter-spacing:-.3px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+.card{
+  background:var(--card); border:1px solid var(--line);
+  border-radius:var(--radius); padding:14px; margin-bottom:12px;
+}
+label{display:block;font-size:11.5px;color:var(--muted);margin:0 0 6px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+input,select,textarea{
+  width:100%; background:var(--card2); color:var(--txt);
+  border:1px solid var(--line); border-radius:12px;
+  padding:12px 13px; font-size:15px; font-family:inherit;
+  outline:none; transition:border-color .15s, box-shadow .15s;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--accent2); box-shadow:0 0 0 3px rgba(61,139,255,.14)}
+textarea{resize:vertical;min-height:84px}
+.field{margin-bottom:14px}
+.field:last-child{margin-bottom:0}
+button{
+  font-family:inherit;font-size:15px;font-weight:600;
+  border:none;border-radius:12px;padding:13px 16px;
+  background:var(--accent);color:#fff;width:100%;cursor:pointer;
+  transition:opacity .15s,transform .1s;
+}
+button:active{transform:scale(.985);opacity:.9}
+button.ghost{background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+.vac{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px;margin-bottom:10px;cursor:pointer;transition:border-color .15s, transform .1s;
+}
+.vac:active{border-color:var(--accent2); transform:scale(.99)}
+.vac h3{margin:0 0 4px;font-size:15px;font-weight:700}
+.vac .meta{color:var(--muted);font-size:13px;display:flex;gap:10px;flex-wrap:wrap}
+.vac .pay{color:var(--ok);font-weight:700;font-size:14px;margin-top:8px}
+.vac .meta .mi{display:inline-flex;align-items:center;gap:5px}
+.vac .meta .mi svg{width:13px;height:13px;flex:0 0 auto;opacity:.85}
+.vac .pay .payi svg{width:14px;height:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:11.5px;font-weight:600;color:#c3ccdd;
+  background:var(--card2);border:1px solid var(--line);
+  padding:5px 9px;border-radius:20px;
+  animation:chipIn .45s cubic-bezier(.2,.9,.3,1.2) both;
+  transition:border-color .2s, color .2s, transform .2s;
+}
+.chip .ci{width:14px;height:14px;display:inline-block;flex:0 0 auto;color:var(--accent2)}
+.chip .ci svg{width:14px;height:14px;display:block;overflow:visible}
+.chip .ci .bob{animation:bob 2.6s ease-in-out infinite;transform-origin:center}
+.chip .ci .spin{animation:spin 3.2s linear infinite;transform-origin:center}
+.chip .ci .tick{animation:tick 2.4s ease-in-out infinite;transform-origin:center}
+.chip .ci .blink{animation:blink 1.8s ease-in-out infinite}
+.chip .ci .dash{stroke-dasharray:6 4;animation:dash 1.6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes tick{0%,100%{transform:rotate(0)}50%{transform:rotate(18deg)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes dash{to{stroke-dashoffset:-20}}
+.vac:active .chip{border-color:var(--accent2);color:#fff}
+@keyframes chipIn{from{opacity:0;transform:translateY(6px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.chip:nth-child(2) .ci{animation-delay:.3s}
+.chip:nth-child(3) .ci{animation-delay:.6s}
+.chip:nth-child(4) .ci{animation-delay:.9s}
+.badge{
+  display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;
+  background:rgba(46,204,113,.14);color:var(--ok);margin-left:6px;vertical-align:middle;
+}
+.badge.warn{background:rgba(255,176,32,.14);color:var(--warn)}
+.limit{font-size:12px;color:var(--muted);margin-top:10px}
+nav{
+  position:fixed;bottom:0;left:0;right:0;z-index:20;
+  display:flex;background:rgba(10,12,16,.96);backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);
+  padding:8px 8px calc(8px + env(safe-area-inset-bottom));
+}
+nav button{
+  background:none;color:var(--muted);font-size:11px;font-weight:600;
+  padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  border-radius:10px;
+}
+nav button .ic{font-size:19px;line-height:1}
+nav button.on{color:var(--accent2)}
+.toast{
+  position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));
+  transform:translateX(-50%) translateY(20px);
+  background:#252b38;color:#fff;padding:11px 18px;border-radius:12px;
+  font-size:14px;opacity:0;pointer-events:none;transition:.22s;z-index:50;
+  max-width:88vw;text-align:center;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.ok-ico{font-size:44px;text-align:center;margin:8px 0 4px}
+
+/* ---------- LIGHT THEME ---------- */
+body.light{
+  --bg:#f4f6fa; --bg2:#eef1f7; --card:#ffffff; --card2:#f0f3f9; --line:#e2e7f0;
+  --txt:#111827; --muted:#6b7280; --accent:#005bff; --accent2:#1a6dff;
+}
+body.light header{background:rgba(244,246,250,.92)}
+body.light nav{background:rgba(244,246,250,.97)}
+body.light .toast{background:#111827}
+body.light .chip{color:#3b4557}
+body.light .splash-logo{box-shadow:0 12px 40px rgba(0,91,255,.28)}
+/* theme toggle */
+.theme-btn{
+  margin-left:auto;width:36px;height:36px;flex:0 0 auto;padding:0;
+  background:var(--card2);border:1px solid var(--line);border-radius:11px;
+  display:flex;align-items:center;justify-content:center;color:var(--muted);
+}
+.theme-btn svg{width:18px;height:18px}
+/* skeleton */
+.skel{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px;margin-bottom:10px;overflow:hidden;position:relative;
+}
+.skel::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent);
+  animation:shimmer 1.3s infinite;
+}
+body.light .skel::after{background:linear-gradient(90deg,transparent,rgba(0,0,0,.05),transparent)}
+@keyframes shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.skel .ln{height:11px;border-radius:6px;background:var(--card2);margin-bottom:9px}
+.skel .ln.w60{width:60%}.skel .ln.w40{width:40%}.skel .ln.w80{width:80%}
+/* empty state */
+.empty{text-align:center;padding:38px 16px;color:var(--muted)}
+.empty .eico{width:56px;height:56px;margin:0 auto 14px;opacity:.5}
+.empty .eico svg{width:56px;height:56px;stroke:currentColor;fill:none;stroke-width:1.6}
+.empty h3{margin:0 0 6px;font-size:15px;color:var(--txt);font-weight:700}
+.empty p{margin:0;font-size:13px;line-height:1.5}
+/* search + filters */
+.search{
+  display:flex;align-items:center;gap:9px;background:var(--card);
+  border:1px solid var(--line);border-radius:13px;padding:0 13px;margin-bottom:10px;
+}
+.search svg{width:17px;height:17px;flex:0 0 auto;color:var(--muted);stroke:currentColor;fill:none;stroke-width:2}
+.search input{background:none;border:none;padding:12px 0;font-size:15px}
+.search input:focus{box-shadow:none}
+.filters{display:flex;gap:7px;overflow-x:auto;padding-bottom:12px;margin:0 -16px 4px;padding-left:16px;padding-right:16px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.fchip{
+  flex:0 0 auto;font-size:12.5px;font-weight:600;padding:8px 13px;border-radius:20px;
+  background:var(--card);border:1px solid var(--line);color:var(--muted);
+  transition:.15s;white-space:nowrap;
+}
+.fchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+/* vacancy card polish */
+.vac{position:relative;overflow:hidden}
+.vac::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:linear-gradient(180deg,var(--accent),#00d4ff);opacity:0;transition:opacity .2s;
+}
+.vac:active::before{opacity:1}
+.vac .top{display:flex;align-items:flex-start;gap:10px}
+.vac .top h3{flex:1}
+.vac .arrow{width:16px;height:16px;flex:0 0 auto;color:var(--muted);margin-top:2px;stroke:currentColor;fill:none;stroke-width:2.2}
+.vac.applied{opacity:.62}
+.vac.applied::before{opacity:1;background:var(--ok)}
+/* nav icons */
+nav button .ic svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+nav button.on .ic svg{stroke-width:2.2}
+/* count badge on nav */
+nav button{position:relative}
+nav .nbadge{
+  position:absolute;top:2px;right:calc(50% - 20px);
+  min-width:16px;height:16px;padding:0 4px;border-radius:9px;
+  background:var(--accent);color:#fff;font-size:10px;font-weight:800;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* ---------- QUICK ACTIONS ---------- */
+.qa{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 14px}
+.qa button{
+  background:none;border:none;padding:0;width:auto;
+  display:flex;flex-direction:column;align-items:center;gap:7px;
+  color:var(--accent2);font-size:11.5px;font-weight:600;
+}
+.qa .qic{
+  width:52px;height:52px;border-radius:17px;
+  background:var(--card);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;
+  transition:transform .12s, border-color .15s;
+}
+.qa button:active .qic{transform:scale(.93);border-color:var(--accent2)}
+.qa .qic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- PROMO CAROUSEL ---------- */
+.promo{position:relative;margin:0 0 14px}
+.promo-track{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:2px}
+.promo-track::-webkit-scrollbar{display:none}
+.promo-card{
+  flex:0 0 100%;scroll-snap-align:center;position:relative;overflow:hidden;
+  border-radius:var(--radius);padding:16px 16px 15px;min-height:132px;
+  display:flex;flex-direction:column;justify-content:space-between;
+  color:#fff;cursor:pointer;
+}
+.promo-card.g1{background:linear-gradient(135deg,#005bff,#00c2ff)}
+.promo-card.g2{background:linear-gradient(135deg,#7b2ff7,#f107a3)}
+.promo-card.g3{background:linear-gradient(135deg,#0f9b6c,#00d4a0)}
+.promo-card::after{
+  content:'';position:absolute;right:-30px;top:-30px;width:150px;height:150px;
+  border-radius:50%;background:rgba(255,255,255,.14);
+}
+.promo-card::before{
+  content:'';position:absolute;right:20px;bottom:-40px;width:100px;height:100px;
+  border-radius:50%;background:rgba(255,255,255,.1);
+}
+.promo-card h4{margin:0 0 5px;font-size:16px;font-weight:800;letter-spacing:-.3px;position:relative;z-index:1;max-width:78%}
+.promo-card p{margin:0;font-size:12.5px;opacity:.92;position:relative;z-index:1;max-width:80%;line-height:1.4}
+.promo-card .go{
+  position:relative;z-index:1;margin-top:12px;font-size:12.5px;font-weight:700;
+  display:inline-flex;align-items:center;gap:4px;
+}
+.promo-card .go svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.5}
+.promo-dots{display:flex;gap:5px;justify-content:center;margin-top:9px}
+.promo-dots i{width:5px;height:5px;border-radius:50%;background:var(--line);transition:.2s}
+.promo-dots i.on{width:16px;border-radius:3px;background:var(--accent2)}
+
+/* ---------- INFO CARD ---------- */
+.info-card{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:15px;margin-bottom:14px;
+}
+.info-card .ih{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.info-card .ih svg{width:17px;height:17px;stroke:var(--accent2);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.info-card h4{margin:0;font-size:14.5px;font-weight:700;letter-spacing:-.2px}
+.info-card p{margin:0 0 12px;font-size:12.5px;color:var(--muted);line-height:1.5}
+.info-card .acts{display:flex;gap:8px}
+.info-card .acts button{font-size:13.5px;padding:10px 14px;border-radius:11px}
+.info-card .acts button.ghost{flex:0 0 auto;width:auto;padding:10px 16px}
+
+/* ---------- STEPS ---------- */
+.steps{display:flex;gap:0;margin:2px 0 14px}
+.step{flex:1;text-align:center;position:relative}
+.step .sn{
+  width:26px;height:26px;border-radius:50%;margin:0 auto 6px;
+  background:var(--card2);border:1px solid var(--line);color:var(--muted);
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;
+}
+.step.done .sn{background:var(--ok);border-color:var(--ok);color:#fff}
+.step.now .sn{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 0 4px rgba(0,91,255,.16)}
+.step .sl{font-size:10.5px;color:var(--muted);line-height:1.25}
+.step.now .sl{color:var(--txt);font-weight:600}
+.step:not(:last-child)::after{
+  content:'';position:absolute;top:13px;left:calc(50% + 17px);right:calc(-50% + 17px);
+  height:1px;background:var(--line);
+}
+.step.done:not(:last-child)::after{background:var(--ok)}
+
+
+/* ---------- EMPLOYER MODE ---------- */
+const LIMIT_EMP = 3;
+const TAG_OPTS = [['cal','2/2'],['cal','5/2'],['cap','обучение'],['metro','рядом с метро'],['car','свой транспорт'],['star','опыт 1 год+']];
+let vfTags = [];
+let editingId = null;
+
+state.myVac = state.myVac || [];
+state.role = state.role || 'cand';
+
+function setRole(r){
+  haptic('light');
+  state.role = r; save(state);
+  document.getElementById('rs-cand').classList.toggle('on', r === 'cand');
+  document.getElementById('rs-emp').classList.toggle('on', r === 'emp');
+  go(r === 'cand' ? 'form' : 'emp');
+}
+
+function renderEmp(){
+  const list = document.getElementById('emp-list');
+  const n = state.myVac.length;
+  document.getElementById('emp-count').textContent = n + ' / ' + LIMIT_EMP;
+  document.getElementById('emp-fill').style.width = Math.min(100, n / LIMIT_EMP * 100) + '%';
+  document.getElementById('emp-hint').textContent = n >= LIMIT_EMP
+    ? 'Лимит достигнут. Удали одну вакансию, чтобы разместить новую.'
+    : 'Можно разместить ещё ' + (LIMIT_EMP - n) + '.';
+  const addBtn = document.getElementById('emp-add');
+  addBtn.disabled = n >= LIMIT_EMP;
+  addBtn.style.opacity = n >= LIMIT_EMP ? .45 : 1;
+
+  if (!n) {
+    list.innerHTML = emptyState('Вакансий пока нет', 'Размести первую — соискатели увидят её сразу.');
+    return;
+  }
+  list.innerHTML = state.myVac.map(v => {
+    const cnt = (state.responses || []).filter(r => r.vacancy_id === v.id).length;
+    return `<div class="myvac">
+      <div class="mh"><h3>${v.title}</h3><span class="st invite">активна</span></div>
+      <p class="mm">${v.city}</p>
+      <p class="mp">${v.pay} · ${v.type}</p>
+      <div class="mf">
+        <span class="cnt">${cnt ? cnt + ' отклик(ов)' : 'откликов пока нет'}</span>
+        <button class="ghost sm" onclick="openResp('${v.id}')">Отклики</button>
+        <button class="del" onclick="delVac('${v.id}')">Удалить</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openVacForm(){
+  if (state.myVac.length >= LIMIT_EMP) { toast('Лимит: 3 активные вакансии'); return; }
+  editingId = null;
+  vfTags = [];
+  document.getElementById('vf-title').textContent = 'Новая вакансия';
+  document.getElementById('vf-save').textContent = 'Опубликовать';
+  document.getElementById('vf-addr').value = '';
+  document.getElementById('vf-pay').value = '';
+  document.getElementById('vf-desc').value = '';
+  document.getElementById('vf-role').selectedIndex = 0;
+  document.getElementById('vf-type').selectedIndex = 0;
+  renderTagPicker();
+  go('vacform');
+}
+
+function renderTagPicker(){
+  const box = document.getElementById('vf-tags');
+  box.innerHTML = TAG_OPTS.map(([ic, txt], i) =>
+    `<button class="fchip${vfTags.includes(i) ? ' on' : ''}" data-i="${i}" style="width:auto">${txt}</button>`
+  ).join('');
+  box.querySelectorAll('.fchip').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i;
+    vfTags = vfTags.includes(i) ? vfTags.filter(x => x !== i) : [...vfTags, i];
+    haptic('light'); renderTagPicker();
+  });
+}
+
+function saveVac(){
+  const title = document.getElementById('vf-role').value;
+  const addr = document.getElementById('vf-addr').value.trim();
+  const pay = document.getElementById('vf-pay').value.trim();
+  const type = document.getElementById('vf-type').value;
+  if (!addr) { toast('Укажи адрес ПВЗ'); return; }
+  if (!pay || +pay < 1000) { toast('Укажи оплату от 1000 ₽'); return; }
+
+  const v = {
+    id: 'my-' + Date.now(),
+    title,
+    city: addr,
+    pay: 'от ' + (+pay).toLocaleString('ru-RU') + ' ₽',
+    type,
+    tags: vfTags.map(i => TAG_OPTS[i]),
+    desc: document.getElementById('vf-desc').value.trim(),
+    mine: true
+  };
+  state.myVac.push(v);
+  VACANCIES.unshift(v);
+  save(state); haptic('medium');
+  renderEmp(); renderVac();
+  toast('Вакансия опубликована');
+  go('emp');
+}
+
+async function delVac(id){
+  if (!confirm('Удалить вакансию? Отклики по ней тоже пропадут.')) return;
+  try {
+    await api.call(`/api/my-vacancies/${encodeURIComponent(id)}`, {method: 'DELETE'});
+  } catch(e) {
+    return toast('Не удалилось, попробуй ещё');
+  }
+  state.myVac = state.myVac.filter(v => v.id !== id);
+  const i = VACANCIES.findIndex(v => v.id === id);
+  if (i >= 0) VACANCIES.splice(i, 1);
+  state.applied = state.applied.filter(a => a !== id);
+  save(state); haptic('medium');
+  updateBadge(); updateSteps(); renderEmp(); renderVac(); renderAppl();
+  toast('Вакансия удалена');
+}
+
+/* restore employer vacancies after reload */
+state.myVac.forEach(v => { if (!VACANCIES.some(x => x.id === v.id)) VACANCIES.unshift(v); });
+
+/* ---------- MY APPLICATIONS ---------- */
+.appl{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:10px;position:relative;overflow:hidden}
+.appl .ah{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px}
+.appl h3{margin:0;font-size:14.5px;font-weight:700;flex:1;letter-spacing:-.2px}
+.appl .addr{font-size:12px;color:var(--muted);margin:0 0 10px;display:flex;align-items:center;gap:5px}
+.appl .addr svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;flex:0 0 auto}
+.st{font-size:10.5px;font-weight:800;padding:4px 9px;border-radius:20px;white-space:nowrap;letter-spacing:.2px}
+.st.sent{background:rgba(0,91,255,.14);color:#4d8dff}
+.st.review{background:rgba(255,176,32,.15);color:#ffb020}
+.st.invite{background:rgba(46,204,113,.15);color:#2ecc71}
+.st.reject{background:rgba(255,71,87,.14);color:#ff4757}
+body.light .st.sent{color:#005bff}
+body.light .st.review{color:#b87400}
+body.light .st.invite{color:#0f9b6c}
+body.light .st.reject{color:#d63031}
+/* timeline */
+.tl{display:flex;align-items:center;gap:0;margin:10px 0 4px}
+.tl .tn{flex:1;height:3px;border-radius:2px;background:var(--card2);position:relative}
+.tl .tn.on{background:var(--accent)}
+.tl .tn.ok{background:var(--ok)}
+.tl .tn.bad{background:#ff4757}
+.tl-labels{display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted);margin-top:5px}
+.appl .foot{display:flex;align-items:center;justify-content:space-between;margin-top:11px;padding-top:10px;border-top:1px solid var(--line)}
+.appl .date{font-size:11px;color:var(--muted)}
+.appl .cancel{background:none;border:none;color:#ff4757;font-size:12px;font-weight:600;padding:4px 0;width:auto}
+/* summary strip */
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.sum .sbox{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:11px 8px;text-align:center}
+.sum .sv{font-size:19px;font-weight:800;letter-spacing:-.5px;line-height:1.1}
+.sum .sk{font-size:10px;color:var(--muted);margin-top:3px}
+
+/* ---------- EMPLOYER MODE ---------- */
+.role-switch{display:flex;gap:6px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:14px}
+.role-switch button{flex:1;background:none;border:none;padding:9px 6px;border-radius:9px;font-size:12.5px;font-weight:700;color:var(--muted);width:auto;transition:.15s}
+.role-switch button.on{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(0,91,255,.3)}
+.emp-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.emp-head .av{width:40px;height:40px;border-radius:13px;background:linear-gradient(135deg,#005bff,#00c2ff);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:15px;flex:0 0 auto}
+.emp-head .en{font-size:14px;font-weight:700;line-height:1.2}
+.emp-head .es{font-size:11.5px;color:var(--muted);margin-top:2px}
+.limit-bar{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px 14px;margin-bottom:14px}
+.limit-bar .lt{display:flex;justify-content:space-between;font-size:12px;margin-bottom:8px}
+.limit-bar .lt b{font-weight:800}
+.limit-bar .lb{height:6px;border-radius:3px;background:var(--card2);overflow:hidden}
+.limit-bar .lf{height:100%;border-radius:3px;background:linear-gradient(90deg,#005bff,#00c2ff);transition:width .4s}
+.limit-bar .lh{font-size:11px;color:var(--muted);margin-top:7px}
+.myvac{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:10px}
+.myvac .mh{display:flex;align-items:flex-start;gap:10px;margin-bottom:7px}
+.myvac h3{margin:0;font-size:14.5px;font-weight:700;flex:1;letter-spacing:-.2px}
+.myvac .mm{font-size:12px;color:var(--muted);margin:0 0 4px}
+.myvac .mp{font-size:13.5px;font-weight:700;color:var(--ok);margin:0 0 10px}
+.myvac .mf{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
+.myvac .mf .cnt{font-size:11.5px;color:var(--muted);flex:1}
+.myvac .mf button{width:auto;padding:7px 12px;font-size:12px;border-radius:9px}
+.myvac .mf button.del{background:rgba(255,71,87,.12);color:#ff4757}
+.fld{margin-bottom:12px}
+.fld label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+.fld input,.fld select,.fld textarea{
+  width:100%;background:var(--card2);border:1px solid var(--line);border-radius:11px;
+  padding:12px 13px;color:var(--txt);font-size:14px;font-family:inherit;outline:none;transition:border-color .15s;
+}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--accent)}
+.fld textarea{resize:vertical;min-height:74px}
+.fld .hint{font-size:11px;color:var(--muted);margin-top:5px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ---------- APP ---------- */
+header{
+  position:sticky; top:0; z-index:10;
+  background:rgba(10,12,16,.9); backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+  padding:14px 16px 12px;
+}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{
+  width:34px;height:34px;border-radius:10px;flex:0 0 auto;
+  background:linear-gradient(135deg,var(--accent),#00a2ff);
+  display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:15px;letter-spacing:-.5px;
+}
+.brand h1{font-size:16px;margin:0;font-weight:700;letter-spacing:-.2px}
+.brand p{margin:0;font-size:12px;color:var(--muted)}
+main{padding:16px}
+.screen{display:none;animation:fade .2s ease}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h2{font-size:19px;margin:0 0 4px;letter-spacing:-.3px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+.card{
+  background:var(--card); border:1px solid var(--line);
+  border-radius:var(--radius); padding:14px; margin-bottom:12px;
+}
+label{display:block;font-size:11.5px;color:var(--muted);margin:0 0 6px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+input,select,textarea{
+  width:100%; background:var(--card2); color:var(--txt);
+  border:1px solid var(--line); border-radius:12px;
+  padding:12px 13px; font-size:15px; font-family:inherit;
+  outline:none; transition:border-color .15s, box-shadow .15s;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--accent2); box-shadow:0 0 0 3px rgba(61,139,255,.14)}
+textarea{resize:vertical;min-height:84px}
+.field{margin-bottom:14px}
+.field:last-child{margin-bottom:0}
+button{
+  font-family:inherit;font-size:15px;font-weight:600;
+  border:none;border-radius:12px;padding:13px 16px;
+  background:var(--accent);color:#fff;width:100%;cursor:pointer;
+  transition:opacity .15s,transform .1s;
+}
+button:active{transform:scale(.985);opacity:.9}
+button.ghost{background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+.vac{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px;margin-bottom:10px;cursor:pointer;transition:border-color .15s, transform .1s;
+}
+.vac:active{border-color:var(--accent2); transform:scale(.99)}
+.vac h3{margin:0 0 4px;font-size:15px;font-weight:700}
+.vac .meta{color:var(--muted);font-size:13px;display:flex;gap:10px;flex-wrap:wrap}
+.vac .pay{color:var(--ok);font-weight:700;font-size:14px;margin-top:8px}
+.vac .meta .mi{display:inline-flex;align-items:center;gap:5px}
+.vac .meta .mi svg{width:13px;height:13px;flex:0 0 auto;opacity:.85}
+.vac .pay .payi svg{width:14px;height:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:11.5px;font-weight:600;color:#c3ccdd;
+  background:var(--card2);border:1px solid var(--line);
+  padding:5px 9px;border-radius:20px;
+  animation:chipIn .45s cubic-bezier(.2,.9,.3,1.2) both;
+  transition:border-color .2s, color .2s, transform .2s;
+}
+.chip .ci{width:14px;height:14px;display:inline-block;flex:0 0 auto;color:var(--accent2)}
+.chip .ci svg{width:14px;height:14px;display:block;overflow:visible}
+.chip .ci .bob{animation:bob 2.6s ease-in-out infinite;transform-origin:center}
+.chip .ci .spin{animation:spin 3.2s linear infinite;transform-origin:center}
+.chip .ci .tick{animation:tick 2.4s ease-in-out infinite;transform-origin:center}
+.chip .ci .blink{animation:blink 1.8s ease-in-out infinite}
+.chip .ci .dash{stroke-dasharray:6 4;animation:dash 1.6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes tick{0%,100%{transform:rotate(0)}50%{transform:rotate(18deg)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes dash{to{stroke-dashoffset:-20}}
+.vac:active .chip{border-color:var(--accent2);color:#fff}
+@keyframes chipIn{from{opacity:0;transform:translateY(6px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.chip:nth-child(2) .ci{animation-delay:.3s}
+.chip:nth-child(3) .ci{animation-delay:.6s}
+.chip:nth-child(4) .ci{animation-delay:.9s}
+.badge{
+  display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;
+  background:rgba(46,204,113,.14);color:var(--ok);margin-left:6px;vertical-align:middle;
+}
+.badge.warn{background:rgba(255,176,32,.14);color:var(--warn)}
+.limit{font-size:12px;color:var(--muted);margin-top:10px}
+nav{
+  position:fixed;bottom:0;left:0;right:0;z-index:20;
+  display:flex;background:rgba(10,12,16,.96);backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);
+  padding:8px 8px calc(8px + env(safe-area-inset-bottom));
+}
+nav button{
+  background:none;color:var(--muted);font-size:11px;font-weight:600;
+  padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  border-radius:10px;
+}
+nav button .ic{font-size:19px;line-height:1}
+nav button.on{color:var(--accent2)}
+.toast{
+  position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));
+  transform:translateX(-50%) translateY(20px);
+  background:#252b38;color:#fff;padding:11px 18px;border-radius:12px;
+  font-size:14px;opacity:0;pointer-events:none;transition:.22s;z-index:50;
+  max-width:88vw;text-align:center;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.ok-ico{font-size:44px;text-align:center;margin:8px 0 4px}
+
+/* ---------- LIGHT THEME ---------- */
+body.light{
+  --bg:#f4f6fa; --bg2:#eef1f7; --card:#ffffff; --card2:#f0f3f9; --line:#e2e7f0;
+  --txt:#111827; --muted:#6b7280; --accent:#005bff; --accent2:#1a6dff;
+}
+body.light header{background:rgba(244,246,250,.92)}
+body.light nav{background:rgba(244,246,250,.97)}
+body.light .toast{background:#111827}
+body.light .chip{color:#3b4557}
+body.light .splash-logo{box-shadow:0 12px 40px rgba(0,91,255,.28)}
+/* theme toggle */
+.theme-btn{
+  margin-left:auto;width:36px;height:36px;flex:0 0 auto;padding:0;
+  background:var(--card2);border:1px solid var(--line);border-radius:11px;
+  display:flex;align-items:center;justify-content:center;color:var(--muted);
+}
+.theme-btn svg{width:18px;height:18px}
+/* skeleton */
+.skel{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px;margin-bottom:10px;overflow:hidden;position:relative;
+}
+.skel::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent);
+  animation:shimmer 1.3s infinite;
+}
+body.light .skel::after{background:linear-gradient(90deg,transparent,rgba(0,0,0,.05),transparent)}
+@keyframes shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.skel .ln{height:11px;border-radius:6px;background:var(--card2);margin-bottom:9px}
+.skel .ln.w60{width:60%}.skel .ln.w40{width:40%}.skel .ln.w80{width:80%}
+/* empty state */
+.empty{text-align:center;padding:38px 16px;color:var(--muted)}
+.empty .eico{width:56px;height:56px;margin:0 auto 14px;opacity:.5}
+.empty .eico svg{width:56px;height:56px;stroke:currentColor;fill:none;stroke-width:1.6}
+.empty h3{margin:0 0 6px;font-size:15px;color:var(--txt);font-weight:700}
+.empty p{margin:0;font-size:13px;line-height:1.5}
+/* search + filters */
+.search{
+  display:flex;align-items:center;gap:9px;background:var(--card);
+  border:1px solid var(--line);border-radius:13px;padding:0 13px;margin-bottom:10px;
+}
+.search svg{width:17px;height:17px;flex:0 0 auto;color:var(--muted);stroke:currentColor;fill:none;stroke-width:2}
+.search input{background:none;border:none;padding:12px 0;font-size:15px}
+.search input:focus{box-shadow:none}
+.filters{display:flex;gap:7px;overflow-x:auto;padding-bottom:12px;margin:0 -16px 4px;padding-left:16px;padding-right:16px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.fchip{
+  flex:0 0 auto;font-size:12.5px;font-weight:600;padding:8px 13px;border-radius:20px;
+  background:var(--card);border:1px solid var(--line);color:var(--muted);
+  transition:.15s;white-space:nowrap;
+}
+.fchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+/* vacancy card polish */
+.vac{position:relative;overflow:hidden}
+.vac::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:linear-gradient(180deg,var(--accent),#00d4ff);opacity:0;transition:opacity .2s;
+}
+.vac:active::before{opacity:1}
+.vac .top{display:flex;align-items:flex-start;gap:10px}
+.vac .top h3{flex:1}
+.vac .arrow{width:16px;height:16px;flex:0 0 auto;color:var(--muted);margin-top:2px;stroke:currentColor;fill:none;stroke-width:2.2}
+.vac.applied{opacity:.62}
+.vac.applied::before{opacity:1;background:var(--ok)}
+/* nav icons */
+nav button .ic svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+nav button.on .ic svg{stroke-width:2.2}
+/* count badge on nav */
+nav button{position:relative}
+nav .nbadge{
+  position:absolute;top:2px;right:calc(50% - 20px);
+  min-width:16px;height:16px;padding:0 4px;border-radius:9px;
+  background:var(--accent);color:#fff;font-size:10px;font-weight:800;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* ---------- QUICK ACTIONS ---------- */
+.qa{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 14px}
+.qa button{
+  background:none;border:none;padding:0;width:auto;
+  display:flex;flex-direction:column;align-items:center;gap:7px;
+  color:var(--accent2);font-size:11.5px;font-weight:600;
+}
+.qa .qic{
+  width:52px;height:52px;border-radius:17px;
+  background:var(--card);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;
+  transition:transform .12s, border-color .15s;
+}
+.qa button:active .qic{transform:scale(.93);border-color:var(--accent2)}
+.qa .qic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- PROMO CAROUSEL ---------- */
+.promo{position:relative;margin:0 0 14px}
+.promo-track{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:2px}
+.promo-track::-webkit-scrollbar{display:none}
+.promo-card{
+  flex:0 0 100%;scroll-snap-align:center;position:relative;overflow:hidden;
+  border-radius:var(--radius);padding:16px 16px 15px;min-height:132px;
+  display:flex;flex-direction:column;justify-content:space-between;
+  color:#fff;cursor:pointer;
+}
+.promo-card.g1{background:linear-gradient(135deg,#005bff,#00c2ff)}
+.promo-card.g2{background:linear-gradient(135deg,#7b2ff7,#f107a3)}
+.promo-card.g3{background:linear-gradient(135deg,#0f9b6c,#00d4a0)}
+.promo-card::after{
+  content:'';position:absolute;right:-30px;top:-30px;width:150px;height:150px;
+  border-radius:50%;background:rgba(255,255,255,.14);
+}
+.promo-card::before{
+  content:'';position:absolute;right:20px;bottom:-40px;width:100px;height:100px;
+  border-radius:50%;background:rgba(255,255,255,.1);
+}
+.promo-card h4{margin:0 0 5px;font-size:16px;font-weight:800;letter-spacing:-.3px;position:relative;z-index:1;max-width:78%}
+.promo-card p{margin:0;font-size:12.5px;opacity:.92;position:relative;z-index:1;max-width:80%;line-height:1.4}
+.promo-card .go{
+  position:relative;z-index:1;margin-top:12px;font-size:12.5px;font-weight:700;
+  display:inline-flex;align-items:center;gap:4px;
+}
+.promo-card .go svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.5}
+.promo-dots{display:flex;gap:5px;justify-content:center;margin-top:9px}
+.promo-dots i{width:5px;height:5px;border-radius:50%;background:var(--line);transition:.2s}
+.promo-dots i.on{width:16px;border-radius:3px;background:var(--accent2)}
+
+/* ---------- INFO CARD ---------- */
+.info-card{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:15px;margin-bottom:14px;
+}
+.info-card .ih{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.info-card .ih svg{width:17px;height:17px;stroke:var(--accent2);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.info-card h4{margin:0;font-size:14.5px;font-weight:700;letter-spacing:-.2px}
+.info-card p{margin:0 0 12px;font-size:12.5px;color:var(--muted);line-height:1.5}
+.info-card .acts{display:flex;gap:8px}
+.info-card .acts button{font-size:13.5px;padding:10px 14px;border-radius:11px}
+.info-card .acts button.ghost{flex:0 0 auto;width:auto;padding:10px 16px}
+
+/* ---------- STEPS ---------- */
+.steps{display:flex;gap:0;margin:2px 0 14px}
+.step{flex:1;text-align:center;position:relative}
+.step .sn{
+  width:26px;height:26px;border-radius:50%;margin:0 auto 6px;
+  background:var(--card2);border:1px solid var(--line);color:var(--muted);
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;
+}
+.step.done .sn{background:var(--ok);border-color:var(--ok);color:#fff}
+.step.now .sn{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 0 4px rgba(0,91,255,.16)}
+.step .sl{font-size:10.5px;color:var(--muted);line-height:1.25}
+.step.now .sl{color:var(--txt);font-weight:600}
+.step:not(:last-child)::after{
+  content:'';position:absolute;top:13px;left:calc(50% + 17px);right:calc(-50% + 17px);
+  height:1px;background:var(--line);
+}
+.step.done:not(:last-child)::after{background:var(--ok)}
+
+
+/* ---------- EMPLOYER MODE ---------- */
+const LIMIT_EMP = 3;
+const TAG_OPTS = [['cal','2/2'],['cal','5/2'],['cap','обучение'],['metro','рядом с метро'],['car','свой транспорт'],['star','опыт 1 год+']];
+let vfTags = [];
+let editingId = null;
+
+state.myVac = state.myVac || [];
+state.role = state.role || 'cand';
+
+function setRole(r){
+  haptic('light');
+  state.role = r; save(state);
+  document.getElementById('rs-cand').classList.toggle('on', r === 'cand');
+  document.getElementById('rs-emp').classList.toggle('on', r === 'emp');
+  go(r === 'cand' ? 'form' : 'emp');
+}
+
+function renderEmp(){
+  const list = document.getElementById('emp-list');
+  const n = state.myVac.length;
+  document.getElementById('emp-count').textContent = n + ' / ' + LIMIT_EMP;
+  document.getElementById('emp-fill').style.width = Math.min(100, n / LIMIT_EMP * 100) + '%';
+  document.getElementById('emp-hint').textContent = n >= LIMIT_EMP
+    ? 'Лимит достигнут. Удали одну вакансию, чтобы разместить новую.'
+    : 'Можно разместить ещё ' + (LIMIT_EMP - n) + '.';
+  const addBtn = document.getElementById('emp-add');
+  addBtn.disabled = n >= LIMIT_EMP;
+  addBtn.style.opacity = n >= LIMIT_EMP ? .45 : 1;
+
+  if (!n) {
+    list.innerHTML = emptyState('Вакансий пока нет', 'Размести первую — соискатели увидят её сразу.');
+    return;
+  }
+  list.innerHTML = state.myVac.map(v => {
+    const cnt = state.applied.filter(a => a === v.id).length;
+    return `<div class="myvac">
+      <div class="mh"><h3>${v.title}</h3><span class="st invite">активна</span></div>
+      <p class="mm">${v.city}</p>
+      <p class="mp">${v.pay} · ${v.type}</p>
+      <div class="mf">
+        <span class="cnt">${cnt ? cnt + ' отклик(ов)' : 'откликов пока нет'}</span>
+        <button class="del" onclick="delVac('${v.id}')">Удалить</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openVacForm(){
+  if (state.myVac.length >= LIMIT_EMP) { toast('Лимит: 3 активные вакансии'); return; }
+  editingId = null;
+  vfTags = [];
+  document.getElementById('vf-title').textContent = 'Новая вакансия';
+  document.getElementById('vf-save').textContent = 'Опубликовать';
+  document.getElementById('vf-addr').value = '';
+  document.getElementById('vf-pay').value = '';
+  document.getElementById('vf-desc').value = '';
+  document.getElementById('vf-role').selectedIndex = 0;
+  document.getElementById('vf-type').selectedIndex = 0;
+  renderTagPicker();
+  go('vacform');
+}
+
+function renderTagPicker(){
+  const box = document.getElementById('vf-tags');
+  box.innerHTML = TAG_OPTS.map(([ic, txt], i) =>
+    `<button class="fchip${vfTags.includes(i) ? ' on' : ''}" data-i="${i}" style="width:auto">${txt}</button>`
+  ).join('');
+  box.querySelectorAll('.fchip').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i;
+    vfTags = vfTags.includes(i) ? vfTags.filter(x => x !== i) : [...vfTags, i];
+    haptic('light'); renderTagPicker();
+  });
+}
+
+function saveVac(){
+  const title = document.getElementById('vf-role').value;
+  const addr = document.getElementById('vf-addr').value.trim();
+  const pay = document.getElementById('vf-pay').value.trim();
+  const type = document.getElementById('vf-type').value;
+  if (!addr) { toast('Укажи адрес ПВЗ'); return; }
+  if (!pay || +pay < 1000) { toast('Укажи оплату от 1000 ₽'); return; }
+
+  const v = {
+    id: 'my-' + Date.now(),
+    title,
+    city: addr,
+    pay: 'от ' + (+pay).toLocaleString('ru-RU') + ' ₽',
+    type,
+    tags: vfTags.map(i => TAG_OPTS[i]),
+    desc: document.getElementById('vf-desc').value.trim(),
+    mine: true
+  };
+  state.myVac.push(v);
+  VACANCIES.unshift(v);
+  save(state); haptic('medium');
+  renderEmp(); renderVac();
+  toast('Вакансия опубликована');
+  go('emp');
+}
+
+function delVac(id){
+  if (!confirm('Удалить вакансию? Отклики по ней тоже пропадут.')) return;
+  state.myVac = state.myVac.filter(v => v.id !== id);
+  const i = VACANCIES.findIndex(v => v.id === id);
+  if (i >= 0) VACANCIES.splice(i, 1);
+  state.applied = state.applied.filter(a => a !== id);
+  save(state); haptic('medium');
+  updateBadge(); updateSteps(); renderEmp(); renderVac(); renderAppl();
+  toast('Вакансия удалена');
+}
+
+/* restore employer vacancies after reload */
+state.myVac.forEach(v => { if (!VACANCIES.some(x => x.id === v.id)) VACANCIES.unshift(v); });
+
+/* ---------- MY APPLICATIONS ---------- */
+.appl{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:10px;position:relative;overflow:hidden}
+.appl .ah{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px}
+.appl h3{margin:0;font-size:14.5px;font-weight:700;flex:1;letter-spacing:-.2px}
+.appl .addr{font-size:12px;color:var(--muted);margin:0 0 10px;display:flex;align-items:center;gap:5px}
+.appl .addr svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;flex:0 0 auto}
+.st{font-size:10.5px;font-weight:800;padding:4px 9px;border-radius:20px;white-space:nowrap;letter-spacing:.2px}
+.st.sent{background:rgba(0,91,255,.14);color:#4d8dff}
+.st.review{background:rgba(255,176,32,.15);color:#ffb020}
+.st.invite{background:rgba(46,204,113,.15);color:#2ecc71}
+.st.reject{background:rgba(255,71,87,.14);color:#ff4757}
+body.light .st.sent{color:#005bff}
+body.light .st.review{color:#b87400}
+body.light .st.invite{color:#0f9b6c}
+body.light .st.reject{color:#d63031}
+/* timeline */
+.tl{display:flex;align-items:center;gap:0;margin:10px 0 4px}
+.tl .tn{flex:1;height:3px;border-radius:2px;background:var(--card2);position:relative}
+.tl .tn.on{background:var(--accent)}
+.tl .tn.ok{background:var(--ok)}
+.tl .tn.bad{background:#ff4757}
+.tl-labels{display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted);margin-top:5px}
+.appl .foot{display:flex;align-items:center;justify-content:space-between;margin-top:11px;padding-top:10px;border-top:1px solid var(--line)}
+.appl .date{font-size:11px;color:var(--muted)}
+.appl .cancel{background:none;border:none;color:#ff4757;font-size:12px;font-weight:600;padding:4px 0;width:auto}
+/* summary strip */
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.sum .sbox{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:11px 8px;text-align:center}
+.sum .sv{font-size:19px;font-weight:800;letter-spacing:-.5px;line-height:1.1}
+.sum .sk{font-size:10px;color:var(--muted);margin-top:3px}
+
+/* ---------- EMPLOYER MODE ---------- */
+.role-switch{display:flex;gap:6px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:14px}
+.role-switch button{flex:1;background:none;border:none;padding:9px 6px;border-radius:9px;font-size:12.5px;font-weight:700;color:var(--muted);width:auto;transition:.15s}
+.role-switch button.on{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(0,91,255,.3)}
+.emp-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.emp-head .av{width:40px;height:40px;border-radius:13px;background:linear-gradient(135deg,#005bff,#00c2ff);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:15px;flex:0 0 auto}
+.emp-head .en{font-size:14px;font-weight:700;line-height:1.2}
+.emp-head .es{font-size:11.5px;color:var(--muted);margin-top:2px}
+.limit-bar{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px 14px;margin-bottom:14px}
+.limit-bar .lt{display:flex;justify-content:space-between;font-size:12px;margin-bottom:8px}
+.limit-bar .lt b{font-weight:800}
+.limit-bar .lb{height:6px;border-radius:3px;background:var(--card2);overflow:hidden}
+.limit-bar .lf{height:100%;border-radius:3px;background:linear-gradient(90deg,#005bff,#00c2ff);transition:width .4s}
+.limit-bar .lh{font-size:11px;color:var(--muted);margin-top:7px}
+.myvac{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:10px}
+.myvac .mh{display:flex;align-items:flex-start;gap:10px;margin-bottom:7px}
+.myvac h3{margin:0;font-size:14.5px;font-weight:700;flex:1;letter-spacing:-.2px}
+.myvac .mm{font-size:12px;color:var(--muted);margin:0 0 4px}
+.myvac .mp{font-size:13.5px;font-weight:700;color:var(--ok);margin:0 0 10px}
+.myvac .mf{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
+.myvac .mf .cnt{font-size:11.5px;color:var(--muted);flex:1}
+.myvac .mf button{width:auto;padding:7px 12px;font-size:12px;border-radius:9px}
+.myvac .mf button.del{background:rgba(255,71,87,.12);color:#ff4757}
+.fld{margin-bottom:12px}
+.fld label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+.fld input,.fld select,.fld textarea{
+  width:100%;background:var(--card2);border:1px solid var(--line);border-radius:11px;
+  padding:12px 13px;color:var(--txt);font-size:14px;font-family:inherit;outline:none;transition:border-color .15s;
+}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--accent)}
+.fld textarea{resize:vertical;min-height:74px}
+.fld .hint{font-size:11px;color:var(--muted);margin-top:5px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* big percent + ring */
+.ghost.sm{padding:7px 12px;font-size:13px;border-radius:11px;width:auto;margin:0}
+</style>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="sp-bg">
+    <div class="sp-orb o1"></div>
+    <div class="sp-orb o2"></div>
+    <div class="sp-orb o3"></div>
+    <div class="sp-grid"></div>
+  </div>
+
+  <div class="sp-body">
+    <div class="sp-logo">
+      <svg viewBox="0 0 48 48" fill="none">
+        <rect x="4" y="4" width="40" height="40" rx="13" fill="url(#lg)"/>
+        <circle cx="17.5" cy="24" r="6.2" stroke="#fff" stroke-width="3.2"/>
+        <path d="M27 18.5h9.5L27 29.5h9.5" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#005bff"/><stop offset="100%" stop-color="#00d4ff"/>
+        </linearGradient></defs>
+      </svg>
+      <div class="sp-logo-ring"></div>
+      <div class="sp-logo-ring r2"></div>
+    </div>
+
+    <h1 class="sp-title">Ozon ПВЗ · HR</h1>
+    <p class="sp-sub">Команда для пунктов выдачи</p>
+  </div>
+
+  <div class="sp-foot">демо-режим · данные локальные</div>
+</div>
+
+<header>
+  <div class="brand">
+    <div class="logo"><svg viewBox="0 0 48 48" fill="none"><circle cx="17.5" cy="24" r="6.2" stroke="#fff" stroke-width="3.6"/><path d="M27 18.5h9.5L27 29.5h9.5" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div>
+      <h1>Ozon ПВЗ · HR</h1>
+      <p id="who">загрузка…</p>
+    </div>
+    <button class="theme-btn" id="theme-btn" aria-label="Сменить тему">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+  </div>
+</header>
+
+<main>
+  <section class="screen active" id="s-form">
+    <div class="qa">
+      <button onclick="go('vac')"><span class="qic"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg></span>Вакансии</button>
+      <button onclick="scrollToAnketa()"><span class="qic"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>Анкета</button>
+      <button onclick="toast('Скоро: чат с HR')"><span class="qic"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg></span>Чат с HR</button>
+      <button onclick="toast('Скоро: выплаты и график')"><span class="qic"><svg viewBox="0 0 24 24"><path d="M8 20V4h5a4 4 0 0 1 0 8H8"/><path d="M6 15h9"/></svg></span>Выплаты</button>
+    </div>
+
+    <div class="promo">
+      <div class="promo-track" id="promo-track">
+        <div class="promo-card g1" onclick="go('vac')">
+          <div><h4>87 вакансий открыто</h4><p>В Екатеринбурге и области. Отклик — в один тап.</p></div>
+          <span class="go">Смотреть <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span>
+        </div>
+        <div class="promo-card g2" onclick="toast('Обучение за счёт компании')">
+          <div><h4>Обучение за счёт Ozon</h4><p>2 недели с наставником. Опыт в рознице не нужен.</p></div>
+          <span class="go">Подробнее <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span>
+        </div>
+        <div class="promo-card g3" onclick="toast('Выплаты 2 раза в месяц')">
+          <div><h4>Выплаты 2 раза в месяц</h4><p>Аванс 15-го, остаток 30-го. Без задержек.</p></div>
+          <span class="go">Условия <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span>
+        </div>
+      </div>
+      <div class="promo-dots" id="promo-dots"><i class="on"></i><i></i><i></i></div>
+    </div>
+
+    <div class="info-card" id="info-card">
+      <div class="ih"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg><h4>Помоги нам узнать тебя лучше</h4></div>
+      <p>Ответь на 4 вопроса — подберём ПВЗ рядом с домом и удобный график. Займёт минуту.</p>
+      <div class="acts">
+        <button onclick="startQuiz()">Начать</button>
+        <button class="ghost" onclick="hideInfo()">Не сейчас</button>
+      </div>
+    </div>
+
+    <div class="steps" id="steps">
+      <div class="step now"><div class="sn">1</div><div class="sl">Анкета</div></div>
+      <div class="step"><div class="sn">2</div><div class="sl">Отклик</div></div>
+      <div class="step"><div class="sn">3</div><div class="sl">Собеседование</div></div>
+      <div class="step"><div class="sn">4</div><div class="sl">Выход</div></div>
+    </div>
+
+    <h2 id="anketa-anchor">Анкета кандидата</h2>
+    <p class="sub">Заполни один раз — дальше откликаешься в один тап.</p>
+    <div class="card">
+      <div class="field"><label>ФИО</label><input id="f-name" placeholder="Иванов Иван Иванович" autocomplete="name"></div>
+      <div class="field"><label>Телефон</label><input id="f-phone" type="tel" placeholder="+7 900 000-00-00" autocomplete="tel"></div>
+      <div class="field"><label>Город</label><input id="f-city" placeholder="Екатеринбург"></div>
+      <div class="field"><label>Возраст</label><input id="f-age" type="number" inputmode="numeric" placeholder="25" min="16" max="70"></div>
+      <div class="field"><label>Опыт в рознице</label>
+        <select id="f-exp">
+          <option value="none">Нет опыта</option>
+          <option value="lt1">До 1 года</option>
+          <option value="1-3">1–3 года</option>
+          <option value="gt3">Более 3 лет</option>
+        </select>
+      </div>
+      <div class="field"><label>О себе</label><textarea id="f-about" placeholder="Пара слов: график, готовность к обучению, почему ПВЗ"></textarea></div>
+    </div>
+    <button id="btn-save">Сохранить анкету</button>
+    <p class="limit">Лимит: 1 анкета на пользователя.</p>
+  </section>
+
+  <section class="screen" id="s-vac">
+    <h2>Вакансии</h2>
+    <p class="sub" id="vac-sub">Активные вакансии рядом с тобой.</p>
+    <div class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="vac-q" placeholder="Поиск по должности или адресу" autocomplete="off">
+    </div>
+    <div class="filters" id="vac-filters"></div>
+    <div id="vac-list"></div>
+    <p class="limit">Лимит: до 3 активных вакансий на пользователя.</p>
+  </section>
+
+  <section class="screen" id="s-done">
+    <div class="ok-ico"><svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="#2ecc71" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.8 2.8L16.5 9"/></svg></div>
+    <h2 style="text-align:center">Отклик отправлен</h2>
+    <p class="sub" style="text-align:center" id="done-text">Мы свяжемся с тобой в Telegram.</p>
+    <button class="ghost" onclick="go('vac')">К вакансиям</button>
+  </section>
+
+  <section class="screen" id="s-appl">
+    <h2>Мои отклики</h2>
+    <p class="sub" id="appl-sub">Здесь видно, на каком этапе каждый отклик.</p>
+    <div class="sum" id="appl-sum"></div>
+    <div id="appl-list"></div>
+  </section>
+
+  <section class="screen" id="s-emp">
+    <div class="role-switch">
+      <button id="rs-cand" onclick="setRole('cand')">Я соискатель</button>
+      <button id="rs-emp" class="on" onclick="setRole('emp')">Я работодатель</button>
+    </div>
+    <div class="emp-head">
+      <div class="av" id="emp-av">ПВЗ</div>
+      <div><div class="en" id="emp-name">Мой ПВЗ</div><div class="es" id="emp-sub">Работодатель · Екатеринбург</div></div>
+    </div>
+    <div class="limit-bar">
+      <div class="lt"><span>Активные вакансии</span><b id="emp-count">0 / 3</b></div>
+      <div class="lb"><div class="lf" id="emp-fill" style="width:0%"></div></div>
+      <div class="lh" id="emp-hint">Можно разместить до 3 вакансий одновременно.</div>
+    </div>
+    <button onclick="openVacForm()" id="emp-add">+ Разместить вакансию</button>
+    <div id="emp-list" style="margin-top:14px"></div>
+  </section>
+
+  <section class="screen" id="s-resp">
+    <h2>Отклики на вакансии</h2>
+    <p class="sub" id="resp-sub">Кандидаты, которые откликнулись на твои вакансии.</p>
+    <div class="sum" id="resp-sum"></div>
+    <div id="resp-list"></div>
+  </section>
+
+  <section class="screen" id="s-vacform">
+    <h2 id="vf-title">Новая вакансия</h2>
+    <p class="sub">Заполни поля — вакансия сразу появится у соискателей.</p>
+    <div class="fld">
+      <label>Должность</label>
+      <select id="vf-role">
+        <option>Оператор ПВЗ</option>
+        <option>Старший смены</option>
+        <option>Курьер ПВЗ</option>
+        <option>Помощник оператора</option>
+      </select>
+    </div>
+    <div class="fld">
+      <label>Адрес ПВЗ</label>
+      <input id="vf-addr" placeholder="Екатеринбург, ул. Малышева 51">
+    </div>
+    <div class="row2">
+      <div class="fld">
+        <label>Оплата от, ₽</label>
+        <input id="vf-pay" type="number" inputmode="numeric" placeholder="45000">
+      </div>
+      <div class="fld">
+        <label>График</label>
+        <select id="vf-type">
+          <option>Полная занятость</option>
+          <option>Сменный график</option>
+          <option>Подработка</option>
+        </select>
+      </div>
+    </div>
+    <div class="fld">
+      <label>Что предложить</label>
+      <div class="chips" id="vf-tags" style="gap:7px"></div>
+      <div class="hint">Нажми, чтобы включить или выключить.</div>
+    </div>
+    <div class="fld">
+      <label>Описание (необязательно)</label>
+      <textarea id="vf-desc" placeholder="Приём и выдача заказов, работа с клиентами, поддержание порядка в зале."></textarea>
+    </div>
+    <button onclick="saveVac()" id="vf-save">Опубликовать</button>
+    <button class="ghost" onclick="go('emp')" style="margin-top:8px">Отмена</button>
+  </section>
+</main>
+
+<nav>
+  <button class="on" data-tab="form" onclick="go('form')"><span class="ic"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>Анкета</button>
+  <button data-tab="vac" onclick="go('vac')"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg></span>Вакансии<span class="nbadge" id="nav-badge" style="display:none"></span></button>
+  <button data-tab="appl" onclick="go('appl')"><span class="ic"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg></span>Отклики</button>
+  <button data-tab="emp" onclick="go('emp')"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span>ПВЗ</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor?.('#0a0c10'); tg.setBackgroundColor?.('#0a0c10'); }
+
+/* ---------- API ---------- */
+const API_BASE = '';  // тот же домен
+const api = {
+  async call(path, opts = {}) {
+    const r = await fetch(API_BASE + path, {
+      ...opts,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Init-Data': tg?.initData || '',
+        ...(opts.headers || {}),
+      },
+    });
+    if (!r.ok) {
+      const e = await r.json().catch(() => ({}));
+      throw new Error(e.error || ('http_' + r.status));
+    }
+    return r.json();
+  },
+  get(p) { return this.call(p); },
+  post(p, body) { return this.call(p, { method: 'POST', body: JSON.stringify(body || {}) }); },
+};
+
+async function syncMe(){
+  try {
+    const me = await api.get('/api/me');
+    if (me.anketa) state.anketa = me.anketa;
+    state.role = me.role || 'cand';
+    const apps = await api.get('/api/applications');
+    state.applied = apps.items.map(a => a.vacancy_id);
+    state.apps = apps.items;
+    const mine = await api.get('/api/my-vacancies');
+    state.myVac = (mine.items || []).map(v => ({
+      id: v.id, title: v.title, city: v.city, pay: v.pay, type: v.type,
+      tags: v.tags || [], desc: v.descr || '', mine: true,
+    }));
+    await loadResponses();
+    const vac = await api.get('/api/vacancies');
+    if (vac.items?.length) {
+      VACANCIES.length = 0;
+      vac.items.forEach(v => VACANCIES.push({
+        id: v.id, title: v.title, city: v.city, pay: v.pay, type: v.type,
+        tags: v.tags || [], desc: v.descr || '', mine: v.mine,
+      }));
+    }
+    save(state);
+    return me;
+  } catch(e) { return null; }
+}
+
+
+/* ---------- SPLASH ANIMATION ---------- */
+function countUp(el){
+  const target = +el.dataset.count;
+  const dur = 1400, start = performance.now();
+  function tick(now){
+    const k = Math.min(1, (now - start) / dur);
+    const eased = 1 - Math.pow(1 - k, 3);
+    el.textContent = Math.round(target * eased).toLocaleString('ru-RU');
+    if (k < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+function runSplash(){
+  try {
+    document.querySelectorAll('.sp-stat .num').forEach((el, i) => setTimeout(() => countUp(el), 400 + i * 160));
+    setTimeout(() => {
+      const sp = document.getElementById('splash');
+      if (!sp) return;
+      sp.classList.add('hide');
+      setTimeout(() => sp.remove(), 800);
+    }, 2600);
+  } catch(e) {
+    document.getElementById('splash')?.classList.add('hide');
+  }
+}
+
+
+/* ---------- APP ---------- */
+
+const ICONS = {
+  cal: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><g class="tick"><path d="M12 13v3l2 1.5"/></g></svg>`,
+  cap: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g class="bob"><path d="M2 8.5 12 4l10 4.5-10 4.5z"/><path d="M6 11v4.5c0 1.7 2.7 3 6 3s6-1.3 6-3V11"/></g><path class="dash" d="M22 9v5"/></svg>`,
+  metro: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M7 16V8l5 5 5-5v8"/></svg>`,
+  star: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g class="bob"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></g></svg>`,
+  car: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-3l2-5h12l2 5v3"/><path d="M3 16h18"/><circle class="spin" cx="7.5" cy="17.5" r="1.8"/><circle class="spin" cx="16.5" cy="17.5" r="1.8"/></svg>`,
+  clock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><g class="tick"><path d="M12 7v5l3.5 2"/></g></svg>`,
+  pin: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle class="blink" cx="12" cy="10" r="2.5"/></svg>`,
+  rub: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20V4h5a4 4 0 0 1 0 8H8"/><path d="M6 15h9"/></svg>`
+};
+const KEY = 'pvz_hr_v1';
+const LIMIT_VAC = 3;
+const LIMIT_APPLY = 1;
+const VACANCIES = [
+  {id:'ekb-1', title:'Оператор ПВЗ', city:'Екатеринбург, ул. Малышева 51', pay:'от 45 000 ₽', type:'Полная занятость', tags:[['cal','2/2'],['cap','обучение']]},
+  {id:'ekb-2', title:'Оператор ПВЗ', city:'Екатеринбург, Вайнера 10', pay:'от 42 000 ₽', type:'Сменный график', tags:[['cal','5/2'],['metro','рядом с метро']]},
+  {id:'ekb-3', title:'Старший смены', city:'Екатеринбург, Академический', pay:'от 55 000 ₽', type:'Полная занятость', tags:[['star','опыт 1 год+']]},
+  {id:'ekb-4', title:'Курьер ПВЗ', city:'Екатеринбург, Ботанический', pay:'от 50 000 ₽', type:'Подработка', tags:[['car','свой транспорт']]}
+];
+
+function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e){ return {}; } }
+function save(st){ localStorage.setItem(KEY, JSON.stringify(st)); }
+let state = load();
+state.applied = state.applied || [];
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+function haptic(type){ try { tg?.HapticFeedback?.impactOccurred(type || 'light'); } catch(e){} }
+
+function go(tab){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('s-' + tab).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.tab === tab));
+  if (tab === 'vac') { renderFilters(); renderVac(); }
+  if (tab === 'appl') renderAppl();
+  if (tab === 'emp') renderEmp();
+  if (tab === 'resp') renderResp();
+  const rc = document.getElementById('rs-cand'), re = document.getElementById('rs-emp');
+  if (rc && re) {
+    const isEmp = tab === 'emp';
+    rc.classList.toggle('on', !isEmp);
+    re.classList.toggle('on', isEmp);
+  }
+  window.scrollTo({top:0});
+}
+
+function fillForm(){
+  const a = state.anketa; if (!a) return;
+  document.getElementById('f-name').value = a.name || '';
+  document.getElementById('f-phone').value = a.phone || '';
+  document.getElementById('f-city').value = a.city || '';
+  document.getElementById('f-age').value = a.age || '';
+  document.getElementById('f-exp').value = a.exp || 'none';
+  document.getElementById('f-about').value = a.about || '';
+}
+
+document.getElementById('btn-save').onclick = () => {
+  const name = document.getElementById('f-name').value.trim();
+  const phone = document.getElementById('f-phone').value.trim();
+  const city = document.getElementById('f-city').value.trim();
+  const age = document.getElementById('f-age').value.trim();
+  const exp = document.getElementById('f-exp').value;
+  const about = document.getElementById('f-about').value.trim();
+  if (name.length < 3) return toast('Укажи ФИО');
+  if (phone.replace(/\D/g,'').length < 10) return toast('Проверь телефон');
+  if (!city) return toast('Укажи город');
+  if (!age || +age < 16) return toast('Укажи корректный возраст');
+  state.anketa = {name, phone, city, age:+age, exp, about, savedAt: Date.now()};
+  save(state); haptic('medium');
+  api.post('/api/anketa', {name, phone, city, age:+age, exp, about})
+    .then(() => { toast('Анкета сохранена'); setTimeout(()=>go('vac'), 500); })
+    .catch(e => toast(e.message === 'unauthorized' ? 'Открой приложение из Telegram' : 'Не сохранилось, попробуй ещё'));
+};
+
+let vacQuery = '';
+let vacFilter = 'all';
+
+const FILTERS = [
+  {id:'all',   label:'Все'},
+  {id:'full',  label:'Полная занятость'},
+  {id:'shift', label:'Сменный график'},
+  {id:'part',  label:'Подработка'},
+  {id:'metro', label:'Рядом с метро'}
+];
+
+function renderFilters(){
+  const box = document.getElementById('vac-filters');
+  box.innerHTML = FILTERS.map(f =>
+    `<button class="fchip${vacFilter===f.id?' on':''}" data-f="${f.id}">${f.label}</button>`
+  ).join('');
+  box.querySelectorAll('.fchip').forEach(b => b.onclick = () => {
+    vacFilter = b.dataset.f; haptic('light'); renderFilters(); renderVac();
+  });
+}
+
+function matchFilter(v){
+  if (vacFilter === 'all') return true;
+  if (vacFilter === 'metro') return v.tags.some(t => t[0] === 'metro');
+  if (vacFilter === 'full')  return v.type === 'Полная занятость';
+  if (vacFilter === 'shift') return v.type === 'Сменный график';
+  if (vacFilter === 'part')  return v.type === 'Подработка';
+  return true;
+}
+
+function matchQuery(v){
+  const q = vacQuery.trim().toLowerCase();
+  if (!q) return true;
+  return (v.title + ' ' + v.city).toLowerCase().includes(q);
+}
+
+function skeleton(){
+  return Array.from({length:3}, () => `<div class="skel">
+    <div class="ln w60"></div><div class="ln w80"></div><div class="ln w40"></div>
+  </div>`).join('');
+}
+
+function emptyState(title, text){
+  return `<div class="empty">
+    <div class="eico"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
+    <h3>${title}</h3><p>${text}</p>
+  </div>`;
+}
+
+function updateBadge(){
+  const b = document.getElementById('nav-badge');
+  const n = state.applied.length;
+  if (n > 0) { b.textContent = n; b.style.display = 'flex'; }
+  else b.style.display = 'none';
+}
+
+function renderVac(){
+  const list = document.getElementById('vac-list');
+  const hasAnketa = !!state.anketa;
+  document.getElementById('vac-sub').textContent = hasAnketa
+    ? 'Откликайся в один тап — анкета уже есть.'
+    : 'Сначала заполни анкету — без неё отклик не уйдёт.';
+
+  list.innerHTML = skeleton();
+
+  setTimeout(() => {
+    const shown = VACANCIES.filter(v => matchFilter(v) && matchQuery(v));
+    if (!shown.length) {
+      list.innerHTML = emptyState('Ничего не найдено', 'Попробуй изменить запрос или сбросить фильтр.');
+      return;
+    }
+    list.innerHTML = shown.map(v => {
+      const applied = state.applied.includes(v.id);
+      const full = state.applied.length >= LIMIT_VAC && !applied;
+      return `<div class="vac${applied?' applied':''}" data-id="${v.id}">
+        <div class="top">
+          <h3>${v.title}${applied ? '<span class="badge">отклик отправлен</span>' : (full ? '<span class="badge warn">лимит</span>' : '')}</h3>
+          <svg class="arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+        </div>
+        <div class="meta"><span class="mi">${ICONS.pin}${v.city}</span><span class="mi">${ICONS.clock}${v.type}</span></div>
+        <div class="pay"><span class="mi payi">${ICONS.rub}${v.pay}</span></div>
+        <div class="chips">${v.tags.map(([ic,txt],i)=>`<span class="chip" style="animation-delay:${i*70}ms"><span class="ci">${ICONS[ic]||''}</span>${txt}</span>`).join('')}</div>
+      </div>`;
+    }).join('');
+    list.querySelectorAll('.vac').forEach(el => { el.onclick = () => apply(el.dataset.id); });
+  }, 260);
+}
+
+async function apply(id){
+  if (!state.anketa) { toast('Сначала заполни анкету'); return go('form'); }
+  if (state.applied.includes(id)) { toast('Ты уже откликнулся'); return; }
+  if (state.applied.length >= LIMIT_APPLY) { toast('Лимит: 1 активный отклик'); return; }
+  try {
+    await api.post('/api/apply', {vacancy_id: id});
+  } catch(e) {
+    if (e.message === 'limit_apply') return toast('Лимит: 1 активный отклик');
+    if (e.message === 'already_applied') return toast('Ты уже откликнулся');
+    if (e.message === 'anketa_required') { toast('Сначала заполни анкету'); return go('form'); }
+    return toast('Не отправилось, попробуй ещё');
+  }
+  state.applied.push(id); save(state); haptic('medium'); updateBadge(); updateSteps(); renderAppl();
+  const v = VACANCIES.find(x=>x.id===id);
+  document.getElementById('done-text').textContent = v
+    ? `${v.title} · ${v.city}. Мы свяжемся с тобой в Telegram.`
+    : 'Мы свяжемся с тобой в Telegram.';
+  go('done');
+}
+
+if (tg?.initDataUnsafe?.user) {
+  const u = tg.initDataUnsafe.user;
+  document.getElementById('who').textContent = [u.first_name, u.last_name].filter(Boolean).join(' ') || ('@' + (u.username||'user'));
+} else {
+  document.getElementById('who').textContent = 'демо-режим (вне Telegram)';
+}
+
+
+/* ---------- MY APPLICATIONS ---------- */
+const STAGES = ['Отправлен','На рассмотрении','Приглашение','Решение'];
+const STATUS = {
+  sent:   {cls:'sent',   label:'Отправлен',        stage:0},
+  review: {cls:'review', label:'На рассмотрении',  stage:1},
+  invite: {cls:'invite', label:'Приглашение',      stage:2},
+  reject: {cls:'reject', label:'Отказ',            stage:3}
+};
+
+function applStatus(id){
+  const a = (state.apps || []).find(x => x.vacancy_id === id);
+  if (!a) return state.applied.includes(id) ? 'sent' : null;
+  return a.status === 'rejected' ? 'reject' : a.status;
+}
+
+function applDate(id){
+  const a = (state.apps || []).find(x => x.vacancy_id === id);
+  const d = a?.created_at ? new Date(a.created_at.replace(' ', 'T') + 'Z') : new Date();
+  return d.toLocaleDateString('ru-RU', {day:'numeric', month:'short'});
+}
+
+function renderAppl(){
+  const list = document.getElementById('appl-list');
+  const sum = document.getElementById('appl-sum');
+  const ids = state.applied;
+
+  if (!ids.length) {
+    sum.innerHTML = '';
+    list.innerHTML = emptyState('Пока нет откликов', 'Выбери вакансию на вкладке «Вакансии» — отклик уйдёт в один тап.');
+    return;
+  }
+
+  const counts = {invite:0, review:0, sent:0, reject:0};
+  ids.forEach(id => { const st = applStatus(id); if (st) counts[st]++; });
+
+  sum.innerHTML = `
+    <div class="sbox"><div class="sv">${ids.length}</div><div class="sk">всего</div></div>
+    <div class="sbox"><div class="sv" style="color:#ffb020">${counts.review + counts.sent}</div><div class="sk">в работе</div></div>
+    <div class="sbox"><div class="sv" style="color:#2ecc71">${counts.invite}</div><div class="sk">приглашений</div></div>`;
+
+  list.innerHTML = ids.map(id => {
+    const v = VACANCIES.find(x => x.id === id);
+    if (!v) return '';
+    const st = STATUS[applStatus(id)];
+    const bars = STAGES.map((_, i) => {
+      let cls = '';
+      if (st.cls === 'reject') cls = i < 2 ? 'ok' : (i === 2 ? 'bad' : '');
+      else cls = i <= st.stage ? (i === st.stage ? 'on' : 'ok') : '';
+      return `<div class="tn ${cls}"></div>`;
+    }).join('');
+    return `<div class="appl">
+      <div class="ah"><h3>${v.title}</h3><span class="st ${st.cls}">${st.label}</span></div>
+      <p class="addr">${ICONS.pin}${v.city}</p>
+      <div class="tl">${bars}</div>
+      <div class="tl-labels">${STAGES.map(x=>`<span>${x}</span>`).join('')}</div>
+      <div class="foot">
+        <span class="date">Отклик от ${applDate(id)}</span>
+        <button class="cancel" onclick="cancelAppl('${id}')">Отозвать</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function cancelAppl(id){
+  if (!confirm('Отозвать отклик? Вакансия снова станет доступной.')) return;
+  try {
+    await api.post(`/api/applications/${encodeURIComponent(id)}/cancel`);
+  } catch(e) {
+    return toast('Не получилось отозвать');
+  }
+  state.applied = state.applied.filter(x => x !== id);
+  save(state); haptic('medium'); updateBadge(); updateSteps(); renderAppl(); renderVac();
+  toast('Отклик отозван');
+}
+
+
+/* ---------- ОТКЛИКИ РАБОТОДАТЕЛЯ ---------- */
+let respFilter = null;
+
+const RESP_STATUS = {
+  sent:     {label:'Отправлен',       cls:'sent'},
+  review:   {label:'На рассмотрении', cls:'review'},
+  invite:   {label:'Приглашение',     cls:'invite'},
+  decision: {label:'Решение',         cls:'invite'},
+  rejected: {label:'Отказ',           cls:'reject'},
+};
+
+async function loadResponses(){
+  try {
+    const r = await api.get('/api/my-responses');
+    state.responses = r.items || [];
+  } catch(e) {
+    state.responses = state.responses || [];
+    toast('Отклики не загрузились');
+  }
+  return state.responses;
+}
+
+function openResp(vacancyId){
+  respFilter = vacancyId || null;
+  go('resp');
+}
+
+function renderResp(){
+  const list = document.getElementById('resp-list');
+  const sum = document.getElementById('resp-sum');
+  const sub = document.getElementById('resp-sub');
+  const all = state.responses || [];
+  const items = respFilter ? all.filter(r => r.vacancy_id === respFilter) : all;
+  const vac = respFilter ? state.myVac.find(v => v.id === respFilter) : null;
+
+  sub.textContent = vac
+    ? `Вакансия: ${vac.title} · ${vac.city}`
+    : 'Кандидаты, которые откликнулись на твои вакансии.';
+
+  const c = {sent:0, review:0, invite:0, rejected:0};
+  items.forEach(r => { c[r.status] = (c[r.status] || 0) + 1; });
+
+  sum.innerHTML = `
+    <div class="sbox"><div class="sv">${items.length}</div><div class="sk">всего</div></div>
+    <div class="sbox"><div class="sv" style="color:#ffb020">${c.sent + c.review}</div><div class="sk">в работе</div></div>
+    <div class="sbox"><div class="sv" style="color:#2ecc71">${c.invite}</div><div class="sk">приглашений</div></div>`;
+
+  if (!items.length) {
+    list.innerHTML = emptyState(
+      vac ? 'Откликов по этой вакансии нет' : 'Откликов пока нет',
+      'Как только кандидат откликнется, он появится здесь.');
+    return;
+  }
+
+  list.innerHTML = items.map(r => {
+    const st = RESP_STATUS[r.status] || RESP_STATUS.sent;
+    const v = state.myVac.find(x => x.id === r.vacancy_id);
+    const d = r.created_at ? new Date(r.created_at.replace(' ', 'T') + 'Z')
+      .toLocaleDateString('ru-RU', {day:'numeric', month:'short'}) : '';
+    const who = r.name || (r.username ? '@' + r.username : 'Кандидат');
+    const meta = [r.age ? r.age + ' лет' : '', r.city || '', r.exp && r.exp !== 'none' ? 'опыт: ' + r.exp : '']
+      .filter(Boolean).join(' · ');
+    return `<div class="myvac">
+      <div class="mh"><h3>${who}</h3><span class="st ${st.cls}">${st.label}</span></div>
+      ${meta ? `<p class="mm">${meta}</p>` : ''}
+      ${r.phone ? `<p class="mp">${r.phone}</p>` : ''}
+      ${r.about ? `<p class="mm">${r.about}</p>` : ''}
+      <div class="mf">
+        <span class="cnt">${v ? v.title : r.vacancy_id}${d ? ' · ' + d : ''}</span>
+        ${r.status === 'sent' || r.status === 'review'
+          ? `<button class="ghost sm" onclick="setRespStatus(${r.id},'invite')">Пригласить</button>
+             <button class="del" onclick="setRespStatus(${r.id},'rejected')">Отказ</button>`
+          : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function setRespStatus(id, status){
+  try {
+    await api.post('/api/hr/status', {id, status});
+  } catch(e) {
+    return toast('Не получилось обновить статус');
+  }
+  const r = (state.responses || []).find(x => x.id === id);
+  if (r) r.status = status;
+  haptic('medium');
+  renderResp();
+  toast(status === 'invite' ? 'Кандидат приглашён' : 'Отмечен отказ');
+}
+
+/* ---------- HOME WIDGETS ---------- */
+function scrollToAnketa(){
+  document.getElementById('anketa-anchor').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function hideInfo(){
+  document.getElementById('info-card').style.display = 'none';
+  localStorage.setItem('pvz_info_hidden','1');
+  haptic('light');
+}
+function startQuiz(){
+  haptic('medium');
+  toast('Скоро: 4 вопроса о графике и районе');
+}
+if (localStorage.getItem('pvz_info_hidden') === '1') {
+  const ic = document.getElementById('info-card'); if (ic) ic.style.display = 'none';
+}
+
+/* promo carousel dots */
+(function(){
+  const track = document.getElementById('promo-track');
+  const dots = document.getElementById('promo-dots');
+  if (!track || !dots) return;
+  track.addEventListener('scroll', () => {
+    const i = Math.round(track.scrollLeft / track.clientWidth);
+    [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
+  }, {passive:true});
+})();
+
+/* steps progress */
+function updateSteps(){
+  const steps = document.querySelectorAll('#steps .step');
+  if (!steps.length) return;
+  const stage = state.anketa ? (state.applied.length ? 2 : 1) : 0;
+  steps.forEach((el, i) => {
+    el.classList.toggle('done', i < stage);
+    el.classList.toggle('now', i === stage);
+  });
+}
+
+/* ---------- THEME ---------- */
+const THEME_KEY = 'pvz_theme';
+function applyTheme(t){
+  document.body.classList.toggle('light', t === 'light');
+  try { tg?.setHeaderColor?.(t === 'light' ? '#f4f6fa' : '#0a0c10'); } catch(e){}
+  try { tg?.setBackgroundColor?.(t === 'light' ? '#f4f6fa' : '#0a0c10'); } catch(e){}
+}
+applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+document.getElementById('theme-btn').onclick = () => {
+  const next = document.body.classList.contains('light') ? 'dark' : 'light';
+  localStorage.setItem(THEME_KEY, next); applyTheme(next); haptic('light');
+};
+
+/* ---------- SEARCH ---------- */
+document.getElementById('vac-q').oninput = (e) => { vacQuery = e.target.value; renderVac(); };
+
+/* ---------- EMPLOYER MODE ---------- */
+const LIMIT_EMP = 3;
+const TAG_OPTS = [['cal','2/2'],['cal','5/2'],['cap','обучение'],['metro','рядом с метро'],['car','свой транспорт'],['star','опыт 1 год+']];
+let vfTags = [];
+let editingId = null;
+
+state.myVac = state.myVac || [];
+state.role = state.role || 'cand';
+
+function setRole(r){
+  haptic('light');
+  state.role = r; save(state);
+  document.getElementById('rs-cand').classList.toggle('on', r === 'cand');
+  document.getElementById('rs-emp').classList.toggle('on', r === 'emp');
+  go(r === 'cand' ? 'form' : 'emp');
+}
+
+function renderEmp(){
+  const list = document.getElementById('emp-list');
+  const n = state.myVac.length;
+  document.getElementById('emp-count').textContent = n + ' / ' + LIMIT_EMP;
+  document.getElementById('emp-fill').style.width = Math.min(100, n / LIMIT_EMP * 100) + '%';
+  document.getElementById('emp-hint').textContent = n >= LIMIT_EMP
+    ? 'Лимит достигнут. Удали одну вакансию, чтобы разместить новую.'
+    : 'Можно разместить ещё ' + (LIMIT_EMP - n) + '.';
+  const addBtn = document.getElementById('emp-add');
+  addBtn.disabled = n >= LIMIT_EMP;
+  addBtn.style.opacity = n >= LIMIT_EMP ? .45 : 1;
+
+  if (!n) {
+    list.innerHTML = emptyState('Вакансий пока нет', 'Размести первую — соискатели увидят её сразу.');
+    return;
+  }
+  list.innerHTML = state.myVac.map(v => {
+    const cnt = state.applied.filter(a => a === v.id).length;
+    return `<div class="myvac">
+      <div class="mh"><h3>${v.title}</h3><span class="st invite">активна</span></div>
+      <p class="mm">${v.city}</p>
+      <p class="mp">${v.pay} · ${v.type}</p>
+      <div class="mf">
+        <span class="cnt">${cnt ? cnt + ' отклик(ов)' : 'откликов пока нет'}</span>
+        <button class="del" onclick="delVac('${v.id}')">Удалить</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openVacForm(){
+  if (state.myVac.length >= LIMIT_EMP) { toast('Лимит: 3 активные вакансии'); return; }
+  editingId = null;
+  vfTags = [];
+  document.getElementById('vf-title').textContent = 'Новая вакансия';
+  document.getElementById('vf-save').textContent = 'Опубликовать';
+  document.getElementById('vf-addr').value = '';
+  document.getElementById('vf-pay').value = '';
+  document.getElementById('vf-desc').value = '';
+  document.getElementById('vf-role').selectedIndex = 0;
+  document.getElementById('vf-type').selectedIndex = 0;
+  renderTagPicker();
+  go('vacform');
+}
+
+function renderTagPicker(){
+  const box = document.getElementById('vf-tags');
+  box.innerHTML = TAG_OPTS.map(([ic, txt], i) =>
+    `<button class="fchip${vfTags.includes(i) ? ' on' : ''}" data-i="${i}" style="width:auto">${txt}</button>`
+  ).join('');
+  box.querySelectorAll('.fchip').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i;
+    vfTags = vfTags.includes(i) ? vfTags.filter(x => x !== i) : [...vfTags, i];
+    haptic('light'); renderTagPicker();
+  });
+}
+
+function saveVac(){
+  const title = document.getElementById('vf-role').value;
+  const addr = document.getElementById('vf-addr').value.trim();
+  const pay = document.getElementById('vf-pay').value.trim();
+  const type = document.getElementById('vf-type').value;
+  if (!addr) { toast('Укажи адрес ПВЗ'); return; }
+  if (!pay || +pay < 1000) { toast('Укажи оплату от 1000 ₽'); return; }
+
+  const v = {
+    id: 'my-' + Date.now(),
+    title,
+    city: addr,
+    pay: 'от ' + (+pay).toLocaleString('ru-RU') + ' ₽',
+    type,
+    tags: vfTags.map(i => TAG_OPTS[i]),
+    desc: document.getElementById('vf-desc').value.trim(),
+    mine: true
+  };
+  state.myVac.push(v);
+  VACANCIES.unshift(v);
+  save(state); haptic('medium');
+  renderEmp(); renderVac();
+  toast('Вакансия опубликована');
+  go('emp');
+}
+
+function delVac(id){
+  if (!confirm('Удалить вакансию? Отклики по ней тоже пропадут.')) return;
+  state.myVac = state.myVac.filter(v => v.id !== id);
+  const i = VACANCIES.findIndex(v => v.id === id);
+  if (i >= 0) VACANCIES.splice(i, 1);
+  state.applied = state.applied.filter(a => a !== id);
+  save(state); haptic('medium');
+  updateBadge(); updateSteps(); renderEmp(); renderVac(); renderAppl();
+  toast('Вакансия удалена');
+}
+
+(async () => {
+  await syncMe();
+  fillForm();
+  updateBadge();
+  updateSteps();
+  if (state.anketa) go('vac');
+  runSplash();
+})();
+</script>
+</body>
+</html>

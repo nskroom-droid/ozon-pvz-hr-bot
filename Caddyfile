@@ -1,0 +1,4 @@
+# Caddy сам получает и продлевает сертификат Let's Encrypt
+hr.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
